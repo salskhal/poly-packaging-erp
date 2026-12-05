@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.permissions import Permission
-from app.models import DepartmentApprover, PurchaseRequest
+from app.models import ApprovalStep, DepartmentApprover, PurchaseRequest
 from app.models.procurement import PR_OPEN_STATUSES
 from app.schemas.inventory import CoverageStatus
 from app.schemas.reports import (
@@ -28,7 +28,7 @@ from app.schemas.reports import (
     TaskList,
 )
 from app.schemas.sales import AttentionLevel
-from app.services import finance, inventory, procurement, sales
+from app.services import finance, inventory, procurement, routing, sales
 from app.services.auth import AuthContext
 
 DERIVATION = ("Tasks are derived at request time from approval steps, purchase requests, "
@@ -105,7 +105,9 @@ def derive_tasks(db: Session, ctx: AuthContext, *, as_of: date, timezone: str) -
                     title=f"Hold review required for {so.so_id} ({so.customer.name})",
                     detail=" ".join(r.message for r in so.attention.reasons
                                     if r.category.value == "BLOCKED")
-                    + " The authorised review workflow is delivered in M3.",
+                    + (" Release is authorised: release the order."
+                       if so.hold.review_state == "RELEASE_AUTHORISED"
+                       else " Record a hold review on the order."),
                     entity_type="sales_order", entity_id=so.so_id, audience="hold reviewer")
         if "SALES" in depts:
             for so in attention:
@@ -143,6 +145,20 @@ def derive_tasks(db: Session, ctx: AuthContext, *, as_of: date, timezone: str) -
                 priority="high", title=f"{pr.pr_id}: no eligible approver",
                 detail=pr.status_reason or "Approval routing configuration needs attention.",
                 entity_type="purchase_request", entity_id=pr.pr_id, audience="administrator")
+        # A pending approver who has since become ineligible stalls the request just the same.
+        stalled = db.execute(
+            select(PurchaseRequest, ApprovalStep)
+            .join(ApprovalStep, ApprovalStep.pr_id == PurchaseRequest.pr_id)
+            .where(ApprovalStep.status == "Pending", PurchaseRequest.status.in_(PR_OPEN_STATUSES))
+            .order_by(PurchaseRequest.pr_id)).all()
+        for pr, step in stalled:
+            why = (routing.ineligibility(db, step.approver_id, step.approval_level, pr.requester_id)
+                   if step.approver_id else "no approver is assigned")
+            if why:
+                add(task_id=f"blocked-approval:{pr.pr_id}", task_type="RESOLVE_BLOCKED_APPROVAL",
+                    priority="high", title=f"{pr.pr_id}: assigned approver is not eligible",
+                    detail=f"The pending stage cannot be decided: {why}.",
+                    entity_type="purchase_request", entity_id=pr.pr_id, audience="administrator")
 
     order = {"high": 0, "normal": 1, "low": 2}
     tasks.sort(key=lambda t: (order[t.priority], t.task_type, t.task_id))

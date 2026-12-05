@@ -266,3 +266,25 @@ def pin_clock(client):  # type: ignore[no-untyped-def]
 
     yield _pin
     client.app.dependency_overrides.pop(get_clock, None)
+
+
+# ---- M3 ------------------------------------------------------------------------------------
+
+@pytest.fixture
+def world(client, owner_engine, app_engine):  # type: ignore[no-untyped-def]
+    """Fresh dataset + pinned clock for a test that commits business transactions."""
+    from tests.m3 import World, reset
+
+    reset(owner_engine)
+    yield World(client, owner_engine, app_engine)
+    client.app.dependency_overrides.clear()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _restore_dataset_after_transactions(request, owner_engine):  # type: ignore[no-untyped-def]
+    """Modules that committed business transactions leave a pristine dataset behind."""
+    yield
+    if request.module.__name__.rsplit(".", 1)[-1].startswith("test_m3"):
+        from tests.m3 import reset
+
+        reset(owner_engine)

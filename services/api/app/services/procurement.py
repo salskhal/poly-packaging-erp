@@ -17,12 +17,14 @@ from datetime import date
 from sqlalchemy import ColumnElement, exists, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.permissions import Permission
 from app.models import (
     ApprovalStep,
     DepartmentApprover,
     Employee,
     GoodsReceipt,
+    InventoryBalance,
     PurchaseOrder,
     PurchaseRequest,
     RawMaterial,
@@ -38,6 +40,7 @@ from app.schemas.procurement import (
     PendingPurchaseOrdersReport,
     PurchaseOrderDetail,
     PurchaseOrderOut,
+    PurchaseRequestActions,
     PurchaseRequestDetail,
     PurchaseRequestOut,
 )
@@ -49,14 +52,16 @@ from app.services.access import (
     require,
 )
 from app.services.auth import AuthContext
+from app.services.commands import BusinessError
 from app.services.inventory import OPEN_PO_STATUSES, ZERO
 
 PR_VALUE_FIELDS = ["unit_cost_aed", "total_value_aed"]
 PO_VALUE_FIELDS = ["unit_cost_aed", "total_value_aed"]
 IMPORTED_STEP_NOTE = (
-    "Imported from the source Approval_Log. Before any decision (M3) the imported history, the "
+    "Imported from the source Approval_Log. Before an approval the imported history, the "
     "required stages and the approver's current eligibility are validated; earlier decisions are "
     "not replayed (decision D6).")
+APPLICATION_STEP_NOTE = "Approver eligibility is re-checked when the decision is submitted."
 UNKNOWN_RECEIPT_NOTE = (
     "Historical received quantity not recorded in the source workbook: the outstanding quantity "
     "is unknown and is not inferred. Further receipts stay blocked until an authorised "
@@ -138,6 +143,18 @@ def _steps_by_pr(db: Session, pr_ids: list[str]) -> dict[str, list[ApprovalStep]
     return out
 
 
+# User-typed text may state amounts, so it is filtered like the values (D5).
+PR_TEXT_FIELDS = ["notes", "approval_steps.comment", "status_reason"]
+WITHHELD_CANCEL_REASON = "Cancelled (reason withheld for your role)"
+
+
+def _status_reason(ctx: AuthContext, pr: PurchaseRequest) -> str | None:
+    """Only a cancellation reason is user-typed; the other reasons are generated."""
+    if pr.status == "Cancelled" and pr.status_reason and not ctx.has(Permission.COMMERCIAL_READ):
+        return WITHHELD_CANCEL_REASON
+    return pr.status_reason
+
+
 def _pr_out(ctx: AuthContext, pr: PurchaseRequest, steps: list[ApprovalStep], lk: _Lookups,
             approver_depts: set[str]) -> dict:
     pending = next((s for s in steps if s.status == "Pending"), None)
@@ -148,7 +165,7 @@ def _pr_out(ctx: AuthContext, pr: PurchaseRequest, steps: list[ApprovalStep], lk
         vendor=lk.vendor_ref(pr.vendor_id), material=lk.material_ref(pr.material_id),
         quantity=pr.quantity, unit=pr.unit, unit_cost_aed=commercial(ctx, pr.unit_cost_aed),
         total_value_aed=commercial(ctx, pr.total_value_aed), status=pr.status,
-        is_open=pr.status in PR_OPEN_STATUSES, status_reason=pr.status_reason,
+        is_open=pr.status in PR_OPEN_STATUSES, status_reason=_status_reason(ctx, pr),
         current_stage=pending.approval_level if pending else None,
         current_approver=lk.emp_ref(pending.approver_id) if pending else None,
         priority=pr.priority, source_channel=pr.source_channel, record_source=pr.record_source,
@@ -180,6 +197,47 @@ def list_purchase_requests(db: Session, ctx: AuthContext, *, status: str | None 
         restricted_fields=commercial_restrictions(ctx, PR_VALUE_FIELDS))
 
 
+def pr_is_visible(db: Session, ctx: AuthContext, pr_id: str) -> bool:
+    stmt = select(func.count()).select_from(PurchaseRequest).where(PurchaseRequest.pr_id == pr_id)
+    scope = pr_scope_clause(ctx)
+    return bool(db.scalar(stmt if scope is None else stmt.where(scope)))
+
+
+def ensure_owner(db: Session, ctx: AuthContext, pr_id: str) -> None:
+    """For commands: only the requester. Out of scope answers like a missing record."""
+    owner = db.scalar(select(PurchaseRequest.requester_id)
+                      .where(PurchaseRequest.pr_id == pr_id))
+    if owner == ctx.employee_id:
+        return
+    if owner is None or not pr_is_visible(db, ctx, pr_id):
+        raise BusinessError("NOT_FOUND", f"No purchase request found with id {pr_id!r}",
+                            status_code=404, audit_action="authz.resource_out_of_scope",
+                            entity_type="purchase_request", entity_id=pr_id)
+    raise BusinessError("NOT_REQUEST_OWNER", "Only the requester may do this", status_code=403,
+                        audit_action="authz.permission_denied",
+                        entity_type="purchase_request", entity_id=pr_id)
+
+
+def _actions(db: Session, ctx: AuthContext, pr: PurchaseRequest,
+             steps: list[ApprovalStep]) -> PurchaseRequestActions:
+    from app.services import approvals, routing
+
+    human = ctx.actor_type == "human"
+    is_open = pr.status in PR_OPEN_STATUSES
+    pending = next((s for s in steps if s.status == "Pending"), None)
+    decidable = None
+    if (pending and is_open and human and ctx.has(Permission.APPROVAL_DECIDE)
+            and pending.approver_id == ctx.employee_id
+            and routing.ineligibility(db, ctx.employee_id, pending.approval_level,
+                                      pr.requester_id) is None):
+        decidable = pending.step_id
+    return PurchaseRequestActions(
+        can_cancel=bool(is_open and human and ctx.has(Permission.PR_CREATE)
+                        and pr.requester_id == ctx.employee_id),
+        decidable_step_id=decidable,
+        approval_blockers=approvals.approval_blockers(db, pr, steps) if pending and is_open else [])
+
+
 def _visible_pr(db: Session, ctx: AuthContext, pr_id: str) -> PurchaseRequest:
     pr = db.get(PurchaseRequest, pr_id)
     if pr is None:
@@ -201,17 +259,23 @@ def get_purchase_request(db: Session, ctx: AuthContext, pr_id: str) -> PurchaseR
         po_id = db.scalar(select(PurchaseOrder.po_id)
                           .where(PurchaseOrder.purchase_request_id == pr_id))
     return PurchaseRequestDetail(
-        **_pr_out(ctx, pr, steps, lk, depts), notes=pr.notes, purchase_order_id=po_id,
+        **_pr_out(ctx, pr, steps, lk, depts), notes=commercial(ctx, pr.notes),
+        purchase_order_id=po_id,
+        version=pr.version, actions=_actions(db, ctx, pr, steps),
         approval_steps=[ApprovalStepOut(
-            sequence=s.sequence, approval_level=s.approval_level, approver=lk.emp_ref(s.approver_id),
+            step_id=s.step_id, sequence=s.sequence, approval_level=s.approval_level,
+            approver=lk.emp_ref(s.approver_id),
             status=s.status, decided_at=s.decided_at, source_decision_date=s.source_decision_date,
-            comment=s.comment, blocked_reason=s.blocked_reason, record_source=s.record_source)
+            comment=commercial(ctx, s.comment), blocked_reason=s.blocked_reason,
+            record_source=s.record_source)
             for s in steps],
-        restricted_fields=commercial_restrictions(ctx, PR_VALUE_FIELDS))
+        restricted_fields=commercial_restrictions(ctx, PR_VALUE_FIELDS + PR_TEXT_FIELDS))
 
 
 def assigned_approvals(db: Session, ctx: AuthContext) -> list[AssignedApproval]:
-    """Pending approval steps assigned to the caller (read-only in M2)."""
+    """Pending approval steps assigned to the caller."""
+    from app.services import approvals
+
     require(db, ctx, Permission.APPROVAL_DECIDE, resource="approvals.assigned")
     rows = db.execute(
         select(ApprovalStep, PurchaseRequest)
@@ -228,8 +292,9 @@ def assigned_approvals(db: Session, ctx: AuthContext) -> list[AssignedApproval]:
             step_status=step.status,
             request=PurchaseRequestOut(**_pr_out(ctx, pr, steps[pr.pr_id], lk, depts)),
             imported=imported,
-            eligibility_note=IMPORTED_STEP_NOTE if imported else
-            "Approver eligibility is re-checked when the decision is submitted (M3)."))
+            eligibility_note=IMPORTED_STEP_NOTE if imported else APPLICATION_STEP_NOTE,
+            step_id=step.step_id, pr_version=pr.version,
+            approval_blockers=approvals.approval_blockers(db, pr, steps[pr.pr_id])))
     return out
 
 
@@ -297,16 +362,26 @@ def get_purchase_order(db: Session, ctx: AuthContext, po_id: str, *, as_of: date
     po = db.get(PurchaseOrder, po_id)
     if po is None:
         raise not_found("purchase_order", po_id)
+    from app.services import receiving
+
     lk = _Lookups(db)
+    warehouses = dict(db.execute(select(InventoryBalance.inventory_id,
+                                        InventoryBalance.warehouse)).all())
     receipts = db.scalars(select(GoodsReceipt).where(GoodsReceipt.po_id == po_id)
                           .order_by(GoodsReceipt.received_at, GoodsReceipt.receipt_id)).all()
     return PurchaseOrderDetail(
         **_po_out(ctx, po, lk, as_of),
-        goods_receipts=[GoodsReceiptOut(receipt_id=r.receipt_id, quantity=r.quantity,
+        receiving=receiving.receiving_info(db, ctx, po,
+                                           get_settings().receiving_department_set),
+        goods_receipts=[GoodsReceiptOut(receipt_id=r.receipt_id, inventory_id=r.inventory_id,
+                                        warehouse=warehouses.get(r.inventory_id, ""),
+                                        quantity=r.quantity,
                                         received_by=lk.emp_ref(r.received_by) or Ref(id="", name=""),
-                                        received_at=r.received_at, notes=r.notes)
+                                        received_at=r.received_at,
+                                        notes=commercial(ctx, r.notes))
                         for r in receipts],
-        restricted_fields=commercial_restrictions(ctx, PO_VALUE_FIELDS))
+        restricted_fields=commercial_restrictions(
+            ctx, PO_VALUE_FIELDS + ["goods_receipts.notes"]))
 
 
 def pending_purchase_orders(db: Session, ctx: AuthContext, *,

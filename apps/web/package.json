@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke.mjs",
     "smoke:business": "node scripts/smoke-business.mjs",
-    "browser": "node scripts/browser-walkthrough.mjs"
+    "browser": "node scripts/browser-walkthrough.mjs",
+    "browser:workflows": "node scripts/browser-workflows.mjs"
   },
   "dependencies": {
     "next": "16.5.0",

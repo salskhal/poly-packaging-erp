@@ -6,9 +6,11 @@ export function readCookie(name: string): string | null {
   return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
 }
 
-/** State-changing request: echoes the CSRF token the backend issued at login. */
-export async function apiPost(path: string, body?: unknown): Promise<Response> {
+/** State-changing request: echoes the CSRF token the backend issued at login.
+ *  Business commands also pass the idempotency key identifying this submission. */
+export async function apiPost(path: string, body?: unknown, idempotencyKey?: string): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json" };
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const csrf = readCookie("pp_csrf");
   if (csrf) headers["X-CSRF-Token"] = csrf;

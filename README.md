@@ -4,13 +4,14 @@ A PostgreSQL-backed ERP prototype for Poly Packaging (the fallback the assessmen
 Dynamics 365 environment is available), with a FastAPI backend, a Next.js portal and, in later
 milestones, a local-LLM assistant (LangGraph + Ollama).
 
-> **Status: M2 (enterprise business application, read side).** The schema, importer, authentication
-> (M1) and the role-scoped business read APIs, shared reporting services and portal pages (M2) are
-> implemented and tested. **Not built yet:** purchase-request creation, approval decisions, PO
-> generation, goods receipts and hold release (M3), the AI assistant (M4) and the Microsoft
-> integration adapters (M5). Microsoft 365 integrations are **simulated or architecture-only**;
-> nothing connects to Microsoft services.
-> See [docs/m2-implementation-report.md](docs/m2-implementation-report.md) and
+> **Status: M3 (transactional business workflows).** On top of the schema, importer, authentication
+> (M1) and role-scoped reads and reports (M2), the portal now creates purchase requests, routes and
+> records human approvals, creates purchase orders, posts goods receipts, reviews and releases sales
+> holds, and shows notifications and the audit trail. **Not built yet:** the AI assistant (M4) and the
+> Microsoft integration adapters (M5). Email and Teams messages are **simulated**; nothing connects to
+> Microsoft services.
+> See [docs/m3-implementation-report.md](docs/m3-implementation-report.md),
+> [docs/m2-implementation-report.md](docs/m2-implementation-report.md) and
 > [docs/m1-implementation-report.md](docs/m1-implementation-report.md).
 
 | Component | Technology | Runs |
@@ -78,7 +79,7 @@ Set-Location ..\..
 
 ```powershell
 Set-Location services\api
-uv run alembic upgrade head    # applies 0001 (schema, grants) and 0002 (FK indexes, hardening)
+uv run alembic upgrade head    # 0001 schema and grants, 0002 indexes and hardening, 0003 hold revisions
 ```
 
 ## 8 & 9. Import the workbook and the synthetic supplements
@@ -170,11 +171,28 @@ npm run smoke:business     # M2: every business page per role, restrictions, fil
 # Set BROWSER if Chrome is elsewhere (Edge works too); SHOTS=<folder> keeps the screenshots.
 npm run browser
 
+# M3 write workflows in a real browser. IT CHANGES DATA: only against a disposable, freshly
+# seeded instance (for example an API pointed at poly_erp_test), never the demonstration data.
+# $env:WEB_URL="http://127.0.0.1:3001"; $env:WORKFLOWS_ON_DISPOSABLE_DATA="yes"
+npm run browser:workflows
+
 # API contract: regenerate the frontend types after changing a backend schema
 # (tests/test_m2_contract.py fails while they are out of date)
 Set-Location ..\..\services\api
 uv run python scripts/export_ts_types.py
 ```
+
+## Business workflows (M3)
+
+| Step | Who (demo account) | Where |
+|---|---|---|
+| Raise a request (preview, then submit) | any business role, e.g. ravi | Purchase requests, New |
+| Approve or reject | the assigned approver (karan, then laila above AED 25,000) | Approvals |
+| Receive goods (partial or full) | Procurement staff (nadia, karan) | the purchase order |
+| Review, then release a hold | karan or laila | the sales order |
+| Notifications / audit trail | everyone / laila, imran | sidebar |
+
+Settings: `RECEIVING_DEPARTMENTS` (default `PROCUREMENT`) and `IDEMPOTENCY_TTL_HOURS` (default 168).
 
 ## 14. Stop local services safely
 

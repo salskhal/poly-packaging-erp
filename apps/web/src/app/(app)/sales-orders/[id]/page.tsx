@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AttentionCell } from "@/components/attention";
 import { DataTable } from "@/components/data-table";
+import { HoldPanel } from "@/components/hold-panel";
 import { ApiErrorState, DateText, EntityLink, KeyValues, Money, Notice, PageHeader, Qty, Section, StatusBadge, TableSkeleton } from "@/components/ui";
 import type { SalesOrderDetail } from "@/lib/api-types.gen";
 import { formatDateTime } from "@/lib/format";
@@ -36,6 +37,7 @@ async function Content({ params }: { params: IdParams }) {
           </p>
         </Notice>
       ) : null}
+      <HoldPanel soId={o.so_id} hold={h} />
       <div className="grid gap-5 lg:grid-cols-2">
         <Section title="Order">
           <KeyValues

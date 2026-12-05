@@ -42,11 +42,16 @@ class HoldStatus(BaseModel):
     order_on_hold: bool
     product_on_hold: bool
     review_required: bool = Field(description="BR07: release needs an authorised hold review")
+    review_state: str = Field(
+        description="NOT_APPLICABLE, REVIEW_REQUIRED, REVIEW_STALE, KEPT_ON_HOLD, "
+                    "RELEASE_AUTHORISED or RELEASED")
     last_review_decision: str | None
     last_reviewed_by: Ref | None
     last_reviewed_at: datetime | None
-    release_available: bool = Field(
-        description="Always false in M2: the authorised review/release workflow is M3")
+    last_review_reason: str | None = Field(description="Shown to hold reviewers only")
+    can_review: bool = Field(description="The caller may record a review now")
+    release_available: bool = Field(description="The caller may release the order now")
+    hold_token: str | None = Field(description="Send back with a review or release")
     note: str | None
 
 

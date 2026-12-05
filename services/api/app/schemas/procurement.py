@@ -6,9 +6,11 @@ from decimal import Decimal
 from pydantic import BaseModel, Field
 
 from app.schemas.common import Ref
+from app.schemas.workflow import Issue
 
 
 class ApprovalStepOut(BaseModel):
+    step_id: int
     sequence: int
     approval_level: str
     approver: Ref | None
@@ -44,7 +46,18 @@ class PurchaseRequestOut(BaseModel):
                     "department_approver, read_all)")
 
 
+class PurchaseRequestActions(BaseModel):
+    """What the caller could do now (display aid; every command revalidates)."""
+
+    can_cancel: bool
+    decidable_step_id: int | None
+    approval_blockers: list[Issue] = Field(
+        description="Business reasons the pending stage cannot be approved")
+
+
 class PurchaseRequestDetail(PurchaseRequestOut):
+    version: int
+    actions: PurchaseRequestActions
     notes: str | None
     approval_steps: list[ApprovalStepOut]
     purchase_order_id: str | None
@@ -59,10 +72,28 @@ class AssignedApproval(BaseModel):
     request: PurchaseRequestOut
     imported: bool
     eligibility_note: str
+    step_id: int
+    pr_version: int
+    approval_blockers: list[Issue]
+
+
+class ReceivingDestination(BaseModel):
+    inventory_id: str
+    warehouse: str
+    unit: str
+    on_hand_quantity: Decimal
+
+
+class ReceivingInfo(BaseModel):
+    can_receive: bool
+    reason: str | None
+    destinations: list[ReceivingDestination]
 
 
 class GoodsReceiptOut(BaseModel):
     receipt_id: int
+    inventory_id: str
+    warehouse: str
     quantity: Decimal
     received_by: Ref
     received_at: datetime
@@ -95,6 +126,7 @@ class PurchaseOrderOut(BaseModel):
 
 class PurchaseOrderDetail(PurchaseOrderOut):
     goods_receipts: list[GoodsReceiptOut]
+    receiving: ReceivingInfo
     restricted_fields: list[str]
 
 

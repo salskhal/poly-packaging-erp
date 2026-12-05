@@ -8,6 +8,7 @@ export type AgingBucket = {
 };
 
 export type ApprovalStepOut = {
+  step_id: number;
   sequence: number;
   approval_level: string;
   approver: Ref | null;
@@ -27,6 +28,9 @@ export type AssignedApproval = {
   request: PurchaseRequestOut;
   imported: boolean;
   eligibility_note: string;
+  step_id: number;
+  pr_version: number;
+  approval_blockers: Issue[];
 };
 
 export type Attention = {
@@ -55,6 +59,32 @@ export type AttentionReport = {
   orders: SalesOrderOut[];
   definitions: Record<string, string>;
   restricted_fields: string[];
+};
+
+export type AuditEventOut = {
+  event_id: string;
+  occurred_at: string;
+  actor: Ref | null;
+  actor_type: string;
+  action: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  outcome: string;
+  correlation_id: string | null;
+  details: Record<string, unknown>;
+  withheld_keys: string[];
+};
+
+export type AuditPage = {
+  items: AuditEventOut[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export type CancelInput = {
+  reason: string;
+  expected_version: number;
 };
 
 export type CoverageStatus = "SUFFICIENT" | "BELOW_REORDER_UNCOVERED" | "BELOW_REORDER_COVERED_BY_INBOUND" | "BELOW_REORDER_INBOUND_UNCONFIRMED";
@@ -109,6 +139,28 @@ export type CustomerReceivable = {
   max_days_overdue: number;
 };
 
+export type DecisionInput = {
+  decision: "approve" | "reject";
+  comment?: string | null;
+  expected_version: number;
+};
+
+export type DecisionResult = {
+  pr_id: string;
+  step_id: number;
+  decision: "approve" | "reject";
+  pr_status: string;
+  pr_version: number;
+  next_approver: Ref | null;
+  blocked_reason: string | null;
+  purchase_order_id: string | null;
+};
+
+export type DuplicateMatch = {
+  pr_id: string;
+  basis: "open_request" | "within_24_hours";
+};
+
 export type EmployeeAccount = {
   has_account: boolean;
   account_active: boolean | null;
@@ -153,10 +205,25 @@ export type FinishedGoodPosition = {
 
 export type GoodsReceiptOut = {
   receipt_id: number;
+  inventory_id: string;
+  warehouse: string;
   quantity: string;
   received_by: Ref;
   received_at: string;
   notes: string | null;
+};
+
+export type HoldCommandResult = {
+  so_id: string;
+  status: string;
+  review_state: string;
+  version: number;
+};
+
+export type HoldReviewInput = {
+  decision: "authorise_release" | "keep_on_hold";
+  reason: string;
+  hold_token: string;
 };
 
 export type HoldStatus = {
@@ -164,10 +231,14 @@ export type HoldStatus = {
   order_on_hold: boolean;
   product_on_hold: boolean;
   review_required: boolean;
+  review_state: string;
   last_review_decision: string | null;
   last_reviewed_by: Ref | null;
   last_reviewed_at: string | null;
+  last_review_reason: string | null;
+  can_review: boolean;
   release_available: boolean;
+  hold_token: string | null;
   note: string | null;
 };
 
@@ -248,6 +319,11 @@ export type InvoiceOut = {
   notes: string | null;
 };
 
+export type Issue = {
+  code: string;
+  message: string;
+};
+
 export type LinkedProductionOrder = {
   mo_id: string;
   status: string;
@@ -271,6 +347,14 @@ export type LowStockSummary = {
   covered_by_known_inbound: string[];
   inbound_unconfirmed: string[];
   sufficient: string[];
+};
+
+export type MaterialAvailability = {
+  unit: string;
+  on_hand_quantity: string;
+  reorder_level: string;
+  coverage_status: string;
+  explanation: string;
 };
 
 export type MaterialInbound = {
@@ -355,6 +439,25 @@ export type MovementOut = {
   record_source: string;
 };
 
+export type NotificationList = {
+  items: NotificationOut[];
+  total: number;
+  unread: number;
+  simulated_outbox: OutboxMessageOut[];
+  integration_notice: string;
+};
+
+export type NotificationOut = {
+  notification_id: number;
+  notification_type: string;
+  title: string;
+  body: string | null;
+  entity_type: string | null;
+  entity_id: string | null;
+  created_at: string;
+  read_at: string | null;
+};
+
 export type OrderLine = {
   id: string;
   date: string;
@@ -365,6 +468,16 @@ export type OrderLine = {
   total_value_aed?: string | null;
   due_date?: string | null;
   attention_level?: string | null;
+};
+
+export type OutboxMessageOut = {
+  message_id: number;
+  channel: string;
+  subject: string | null;
+  status: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  created_at: string;
 };
 
 export type Overview = {
@@ -481,6 +594,14 @@ export type PendingPurchaseOrdersReport = {
   definition: string;
 };
 
+export type PlannedStage = {
+  sequence: number;
+  approval_level: string;
+  approver: Ref | null;
+  status: string;
+  blocked_reason?: string | null;
+};
+
 export type ProductDetail = {
   sku: string;
   product_name: string;
@@ -566,6 +687,7 @@ export type PurchaseOrderDetail = {
   record_source: string;
   receipt_note: string | null;
   goods_receipts: GoodsReceiptOut[];
+  receiving: ReceivingInfo;
   restricted_fields: string[];
 };
 
@@ -593,6 +715,12 @@ export type PurchaseOrderOut = {
   receipt_note: string | null;
 };
 
+export type PurchaseRequestActions = {
+  can_cancel: boolean;
+  decidable_step_id: number | null;
+  approval_blockers: Issue[];
+};
+
 export type PurchaseRequestDetail = {
   pr_id: string;
   request_date: string;
@@ -613,10 +741,21 @@ export type PurchaseRequestDetail = {
   source_channel: string;
   record_source: string;
   access_basis: string[];
+  version: number;
+  actions: PurchaseRequestActions;
   notes: string | null;
   approval_steps: ApprovalStepOut[];
   purchase_order_id: string | null;
   restricted_fields: string[];
+};
+
+export type PurchaseRequestInput = {
+  material_id: string;
+  vendor_id: string;
+  quantity: number | string;
+  unit: string;
+  priority?: "Low" | "Normal" | "High" | "Urgent";
+  notes?: string | null;
 };
 
 export type PurchaseRequestOut = {
@@ -639,6 +778,34 @@ export type PurchaseRequestOut = {
   source_channel: string;
   record_source: string;
   access_basis: string[];
+};
+
+export type PurchaseRequestPreview = {
+  can_submit: boolean;
+  issues: Issue[];
+  warnings: Issue[];
+  material: Ref | null;
+  vendor: Ref | null;
+  quantity: string;
+  unit: string;
+  unit_cost_aed: string | null;
+  total_value_aed: string | null;
+  approval_stages: PlannedStage[];
+  would_be_blocked: boolean;
+  duplicate: DuplicateMatch | null;
+  availability: MaterialAvailability | null;
+};
+
+export type PurchaseRequestResult = {
+  pr_id: string;
+  status: string;
+  status_reason: string | null;
+  version: number;
+  quantity: string;
+  unit: string;
+  unit_cost_aed: string | null;
+  total_value_aed: string | null;
+  approval_stages: PlannedStage[];
 };
 
 export type PurchasingOverview = {
@@ -683,6 +850,25 @@ export type RawMaterialOut = {
   record_source: string;
 };
 
+export type ReceiptInput = {
+  quantity: number | string;
+  unit: string;
+  inventory_id: string;
+  notes?: string | null;
+};
+
+export type ReceiptResult = {
+  receipt_id: number;
+  po_id: string;
+  po_status: string;
+  quantity: string;
+  unit: string;
+  quantity_received: string;
+  outstanding_quantity: string;
+  inventory_id: string;
+  balance_after: string;
+};
+
 export type ReceivablesOverview = {
   outstanding_aed: string;
   overdue_aed: string;
@@ -709,10 +895,27 @@ export type ReceivablesTotals = {
   customers_with_outstanding: number;
 };
 
+export type ReceivingDestination = {
+  inventory_id: string;
+  warehouse: string;
+  unit: string;
+  on_hand_quantity: string;
+};
+
+export type ReceivingInfo = {
+  can_receive: boolean;
+  reason: string | null;
+  destinations: ReceivingDestination[];
+};
+
 export type Ref = {
   id: string;
   name: string;
   status?: string | null;
+};
+
+export type ReleaseInput = {
+  hold_token: string;
 };
 
 export type RequestsOverview = {

@@ -7,6 +7,7 @@ Business dates come from the injectable clock in the business time zone
 
 from __future__ import annotations
 
+import hashlib
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
@@ -47,12 +48,11 @@ GOODS_SECURED_STATUSES = ("Ready to Dispatch", "Dispatched", "Cancelled")
 CLOSED_MO_STATUSES = ("Completed", "Cancelled")
 SO_VALUE_FIELDS = ["unit_price_aed", "total_value_aed"]
 HOLD_NOTE = ("BR07: this order cannot be released without an authorised hold review "
-             "(Manager or Finance). The review and release workflow is enforced by the API in M3; "
-             "no release action exists in M2.")
+             "(Manager or Finance). A review covers only the hold state that was reviewed.")
 
 ATTENTION_DEFINITIONS = {
-    "BLOCKED": "Customer, order or product is On Hold (BR07) and no authorised review has "
-               "released it.",
+    "BLOCKED": "Customer, order or product is On Hold (BR07) and no current authorised review "
+               "lifts it; an order whose own status is On Hold stays blocked until released.",
     "DELAYED": "A recorded date has passed: the requested delivery date (order not dispatched) or "
                "a linked production order's target completion (not completed).",
     "AT_RISK": "A recorded state threatens fulfilment: status Pending Inventory, finished-goods "
@@ -68,14 +68,9 @@ def _fmt(q: Decimal) -> str:
     return f"{q.normalize():,f}"
 
 
-def hold_reasons(so: SalesOrder, customer: Customer | None,
-                 product: Product | None) -> list[tuple[str, str]]:
-    """The single hold predicate (BR07) shared by the attention report and monthly sales.
-
-    A recorded review decision of "Released" suppresses the holds. M3, which writes
-    reviews, must tie a release to the hold state it reviewed (risk R20)."""
-    if so.hold_review_decision == "Released":
-        return []
+def underlying_holds(so: SalesOrder, customer: Customer | None,
+                     product: Product | None) -> list[tuple[str, str]]:
+    """What is on hold right now, regardless of any review."""
     out = []
     if customer is not None and customer.status == "On Hold":
         out.append(("CUSTOMER_ON_HOLD", f"Customer {customer.customer_id} ({customer.name}) is "
@@ -83,8 +78,55 @@ def hold_reasons(so: SalesOrder, customer: Customer | None,
     if so.status == "On Hold":
         out.append(("ORDER_ON_HOLD", "The order status is On Hold."))
     if product is not None and product.status == "On Hold":
-        out.append(("PRODUCT_ON_HOLD", f"Product {product.sku} ({product.product_name}) is On Hold."))
+        out.append(("PRODUCT_ON_HOLD",
+                    f"Product {product.sku} ({product.product_name}) is On Hold."))
     return out
+
+
+def hold_snapshot(so: SalesOrder, customer: Customer | None, product: Product | None) -> str:
+    """Identity of a hold state: each revision grows when that row ENTERS On Hold
+    (database trigger), so a re-applied hold never matches an old review."""
+    return (f"{so.so_id}:{so.hold_revision}|"
+            f"{so.customer_id}:{customer.hold_revision if customer else 0}|"
+            f"{so.sku}:{product.hold_revision if product else 0}")
+
+
+def hold_token(so: SalesOrder, customer: Customer | None, product: Product | None) -> str:
+    """Opaque digest of what a reviewer was shown; also changes if a hold is lifted."""
+    state = "|".join([hold_snapshot(so, customer, product), so.status,
+                      customer.status if customer else "", product.status if product else "",
+                      so.hold_review_decision or ""])
+    return hashlib.sha256(state.encode()).hexdigest()[:32]
+
+
+def review_is_current(so: SalesOrder, customer: Customer | None,
+                      product: Product | None) -> bool:
+    return (so.hold_review_decision is not None
+            and so.hold_reviewed_snapshot == hold_snapshot(so, customer, product))
+
+
+def review_state(so: SalesOrder, customer: Customer | None, product: Product | None) -> str:
+    holds = underlying_holds(so, customer, product)
+    current = review_is_current(so, customer, product)
+    if current and so.hold_review_decision == "Released":
+        return "RELEASE_AUTHORISED" if holds else "RELEASED"
+    if not holds:
+        return "NOT_APPLICABLE"
+    if so.hold_review_decision is None:
+        return "REVIEW_REQUIRED"
+    return "KEPT_ON_HOLD" if current else "REVIEW_STALE"
+
+
+def hold_reasons(so: SalesOrder, customer: Customer | None,
+                 product: Product | None) -> list[tuple[str, str]]:
+    """The single blocking predicate (BR07) shared by every report and the write side.
+
+    A *current* authorising review lifts customer and product holds for this
+    order. The order's own On Hold status keeps blocking until it is released."""
+    holds = underlying_holds(so, customer, product)
+    if so.hold_review_decision == "Released" and review_is_current(so, customer, product):
+        return [h for h in holds if h[0] == "ORDER_ON_HOLD"]
+    return holds
 
 
 def classify_attention(so: SalesOrder, customer: Customer | None, product: Product | None,
@@ -158,6 +200,28 @@ class _SalesData:
         return self.fg.get((sku, unit))
 
 
+def _hold_out(ctx: AuthContext, so: SalesOrder, c: Customer | None, p: Product | None,
+              reviewer: Employee | None, att: Attention) -> HoldStatus:
+    holds = underlying_holds(so, c, p)
+    state = review_state(so, c, p)
+    open_ = so.status not in CLOSED_SO_STATUSES
+    reviewer_here = ctx.actor_type == "human" and ctx.has(Permission.SO_HOLD_REVIEW)
+    can_review = reviewer_here and open_ and bool(holds)
+    can_release = reviewer_here and so.status == "On Hold" and state == "RELEASE_AUTHORISED"
+    return HoldStatus(
+        customer_on_hold=bool(c and c.status == "On Hold"), order_on_hold=so.status == "On Hold",
+        product_on_hold=bool(p and p.status == "On Hold"),
+        review_required=att.is_blocked and state != "RELEASE_AUTHORISED", review_state=state,
+        last_review_decision=so.hold_review_decision,
+        last_reviewed_by=Ref(id=reviewer.employee_id, name=reviewer.full_name)
+        if reviewer else None,
+        last_reviewed_at=so.hold_reviewed_at,
+        last_review_reason=so.hold_review_reason if ctx.has(Permission.SO_HOLD_REVIEW) else None,
+        can_review=can_review, release_available=can_release,
+        hold_token=hold_token(so, c, p) if can_review or can_release else None,
+        note=HOLD_NOTE if holds and open_ else None)
+
+
 def _so_out(ctx: AuthContext, so: SalesOrder, d: _SalesData, as_of: date) -> dict:
     c = d.customers.get(so.customer_id)
     p = d.products.get(so.sku)
@@ -177,14 +241,7 @@ def _so_out(ctx: AuthContext, so: SalesOrder, d: _SalesData, as_of: date) -> dic
             mo_id=m.mo_id, status=m.status, planned_quantity=m.planned_quantity, unit=m.unit,
             target_completion=m.target_completion) for m in mos]
         if ctx.has(Permission.PRODUCTION_READ) else [],
-        hold=HoldStatus(
-            customer_on_hold=bool(c and c.status == "On Hold"), order_on_hold=so.status == "On Hold",
-            product_on_hold=bool(p and p.status == "On Hold"), review_required=att.is_blocked,
-            last_review_decision=so.hold_review_decision,
-            last_reviewed_by=Ref(id=reviewer.employee_id, name=reviewer.full_name)
-            if reviewer else None,
-            last_reviewed_at=so.hold_reviewed_at, release_available=False,
-            note=HOLD_NOTE if att.is_blocked else None),
+        hold=_hold_out(ctx, so, c, p, reviewer, att),
         attention=att, record_source=so.record_source)
 
 

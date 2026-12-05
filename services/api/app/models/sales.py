@@ -67,6 +67,10 @@ class SalesOrder(RecordSourceMixin, TimestampMixin, Base):
     )
     hold_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     hold_review_reason: Mapped[str | None] = mapped_column(Text)
+    # The hold state the review decided on (revision snapshot, risk R20).
+    hold_reviewed_snapshot: Mapped[str | None] = mapped_column(String(200))
+    # Incremented by a DB trigger each time the row enters 'On Hold' (migration 0003).
+    hold_revision: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
 
 

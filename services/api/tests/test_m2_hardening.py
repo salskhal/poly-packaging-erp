@@ -46,9 +46,25 @@ def test_hostile_inputs_are_rejected_cleanly(client: TestClient, path: str) -> N
     assert r.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
-def test_m2_routes_are_read_only(client: TestClient) -> None:
-    """Every route outside /api/auth only reads: M2 has no way to change business data
-    (no PR creation, approval, PO, receipt or hold release)."""
+# The only state-changing operations the API may serve. Adding a route means adding it here
+# deliberately, together with its authorisation, CSRF and audit tests (test_m3_security).
+ALLOWED_MUTATIONS = {
+    "/api/auth/login",
+    "/api/auth/logout",
+    "/api/purchase-requests",
+    "/api/purchase-requests/preview",  # non-committing evaluation
+    "/api/purchase-requests/{pr_id}/cancel",
+    "/api/approvals/{step_id}/decision",
+    "/api/purchase-orders/{po_id}/receipts",
+    "/api/sales-orders/{so_id}/hold-review",
+    "/api/sales-orders/{so_id}/release",
+    "/api/notifications/{notification_id}/read",
+}
+
+
+def test_only_allowlisted_routes_change_data(client: TestClient) -> None:
+    """Walks every registered route and the served OpenAPI document: nothing outside the
+    allowlist accepts a non-GET method, and none can create a purchase order directly."""
     def walk(routes):  # type: ignore[no-untyped-def]
         for r in routes:
             inner = getattr(r, "original_router", None)  # FastAPI wraps included routers
@@ -58,13 +74,14 @@ def test_m2_routes_are_read_only(client: TestClient) -> None:
                 yield r
 
     routes = list(walk(client.app.routes))  # type: ignore[attr-defined]
-    assert len([r for r in routes if not r.path.endswith(("/login", "/logout", "/me"))]) >= 32
-    writes = sorted((r.path.rsplit("/", 1)[-1], m) for r in routes for m in r.methods - {"GET", "HEAD"})
-    assert writes == [("login", "POST"), ("logout", "POST")]
-    # Cross-check against what is actually served (OpenAPI includes the mount prefixes).
+    writes = [(r.path, m) for r in routes for m in r.methods - {"GET", "HEAD"}]
+    assert len(writes) == len(ALLOWED_MUTATIONS)
+    assert {m for _, m in writes} == {"POST"}
     spec = client.get("/api/openapi.json").json()["paths"]
-    served = sorted((p, m.upper()) for p, ops in spec.items() for m in ops if m != "get")
-    assert served == [("/api/auth/login", "POST"), ("/api/auth/logout", "POST")]
+    served = {(p, m) for p, ops in spec.items() for m in ops if m != "get"}
+    assert served == {(p, "post") for p in ALLOWED_MUTATIONS}
+    assert ("/api/purchase-orders", "post") not in served
+    assert len([p for p, ops in spec.items() if "get" in ops]) >= 32
 
 
 def _insert_so(s, so_id: str, sku: str, day: str, total: str, *,  # type: ignore[no-untyped-def]
@@ -75,8 +92,12 @@ def _insert_so(s, so_id: str, sku: str, day: str, total: str, *,  # type: ignore
                    "'2026-12-30', 'application')"), {"i": so_id, "d": day, "k": sku, "t": total})
     if review:
         s.execute(text("UPDATE sales_orders SET hold_review_decision = :r, hold_reviewed_by = "
-                       "'EMP003', hold_reviewed_at = now(), hold_review_reason = 'test' "
-                       "WHERE so_id = :i"), {"r": review, "i": so_id})
+                       "'EMP003', hold_reviewed_at = now(), hold_review_reason = 'test', "
+                       "hold_reviewed_snapshot = :i || ':' || hold_revision || '|CUST001:' || "
+                       "(SELECT hold_revision FROM customers WHERE customer_id = 'CUST001') || "
+                       "'|' || sku || ':' || (SELECT hold_revision FROM products p "
+                       "WHERE p.sku = sales_orders.sku) WHERE so_id = :i"),
+                  {"r": review, "i": so_id})
     s.flush()
 
 

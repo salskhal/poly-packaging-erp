@@ -149,7 +149,7 @@ async function InventoryContent({ searchParams }: { searchParams: SearchParams }
           rows={balances.data.items}
           rowKey={(b) => b.inventory_id}
           columns={[
-            { header: "Inventory ID", cell: (b) => b.inventory_id },
+            { header: "Inventory ID", cell: (b) => <EntityLink href={`/inventory/${b.inventory_id}`}>{b.inventory_id}</EntityLink> },
             { header: "Item", cell: (b) => <><span className="font-medium">{b.item.id}</span><p className="text-xs text-muted">{b.item.name}</p></> },
             { header: "Type", cell: (b) => (b.item_type === "RAW_MATERIAL" ? "Raw material" : "Finished good") },
             { header: "Warehouse", cell: (b) => b.warehouse },

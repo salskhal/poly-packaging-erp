@@ -65,6 +65,8 @@ class Customer(RecordSourceMixin, TimestampMixin, Base):
     email: Mapped[str | None] = mapped_column(String(254))
     payment_terms: Mapped[str | None] = mapped_column(String(50))
     status: Mapped[str] = mapped_column(String(16), nullable=False)
+    # Incremented by a DB trigger each time the row enters 'On Hold' (migration 0003).
+    hold_revision: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
 
 
 class Vendor(RecordSourceMixin, TimestampMixin, Base):
@@ -103,6 +105,7 @@ class Product(RecordSourceMixin, TimestampMixin, Base):
     packaging_type: Mapped[str | None] = mapped_column(String(100))
     pack_size: Mapped[str | None] = mapped_column(String(50))
     status: Mapped[str] = mapped_column(String(16), nullable=False)
+    hold_revision: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
 
 
 class RawMaterial(RecordSourceMixin, TimestampMixin, Base):

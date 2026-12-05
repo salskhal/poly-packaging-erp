@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:8b"
 
+    # Departments whose staff may post goods receipts (decision L6).
+    receiving_departments: str = "PROCUREMENT"
+    idempotency_ttl_hours: int = Field(168, ge=1, le=24 * 30)
+
     workbook_path: str = "requirements/Poly_Packaging_Sample_Dataset.xlsx"
     demo_user_password: SecretStr | None = None
 
@@ -62,6 +66,10 @@ class Settings(BaseSettings):
     @property
     def allowed_origin_list(self) -> list[str]:
         return [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
+
+    @property
+    def receiving_department_set(self) -> frozenset[str]:
+        return frozenset(d.strip() for d in self.receiving_departments.split(",") if d.strip())
 
     def resolved_workbook_path(self) -> Path:
         p = Path(self.workbook_path)

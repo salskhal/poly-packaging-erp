@@ -20,12 +20,14 @@
 | R16 | Medium | Prompt injection and instruction-following are only partially controllable by prompts (4/4 resisted in a small benchmark is not a guarantee) | No | No approval tool; RBAC inside every tool; untrusted-content delimiting; HITL confirmation; re-validation on submit. Never claim prompts alone prevent injection | M4/M5 |
 | R17 | Medium | Benchmark covers 13 cases × 2 runs on mocked data: it shows feasibility, not production reliability | No | Extend the eval suite against the real tools and test DB in M4; report actual pass rates | M4 |
 | R18 | Low | Next.js 16.5 with Cache Components is newer than most reference material | No | Followed the bundled version docs; pinned exact versions; lint, typecheck, build and an HTTP login smoke test pass (M1) | M1+ |
-| R19 | Medium | Validation residuals deferred past M1: per-page authorisation, grants for new tables, open-duplicate index blocking indefinitely, imported in-flight approvals, ADMIN read scope, PR/PO numbering at year end | No | Decided in §4 (D5–D10). Per-page authorisation and ADMIN read scope addressed in M2; the rest are M3 | M2–M3 |
-| R20 | Medium | A recorded hold release (`hold_review_decision = 'Released'`) suppresses every BR07 hold reason, including a hold applied after the review: M2 has no way to write a review, so this is latent until M3 (found by the M2 independent validation) | No | M3 review API must bind a release to the hold state it reviewed (customer/order/product status and review time) and treat a later hold as un-reviewed. The hold predicate is already shared (`sales.hold_reasons`) by the attention report and monthly sales, so the fix is in one place | M3 |
+| R19 | ~~Medium~~ Closed | Validation residuals deferred past M1: per-page authorisation, grants for new tables, open-duplicate index blocking indefinitely, imported in-flight approvals, ADMIN read scope, PR/PO numbering at year end | No | **Resolved in M2/M3**: page and write authorisation; M3 adds no table, so grants are unchanged; the requester can cancel a stuck request, which releases the open-duplicate block; imported history is validated (D6); numbering uses the business year and global sequences (D8, tested across year end) | Closed in M3 |
+| R20 | ~~Medium~~ Closed | A recorded hold release suppressed every later BR07 hold reason (found by the M2 independent validation) | No | **Resolved in M3**: migration 0003 gives each order, customer and product a trigger-maintained `hold_revision`; a review stores the revisions it saw and is stale as soon as any hold is re-applied | Closed in M3 |
+| R21 | Medium | Idempotency records expire (7 days by default): an identical partial receipt resent with an expired key could post again while quantity is outstanding | No | State checks, outstanding limit and receipt history; production should keep keys longer or add a delivery-note reference unique per order | Accepted for prototype |
+| R22 | Low | A request in `Approval Blocked` cannot be reassigned in the application | No | Authorised configuration change, then cancel and resubmit (an identical request only 24 hours after the original submission); administrator screen is a later item | Accepted for prototype |
 | R11 | Low | Docker Desktop / WSL instability on laptop sleep | No | Compose healthchecks (`docker compose ps`); DB volume persists | — |
 | R12 | Low | Time-dependent results (SO-203 overdue from 12-06; "this month") | No | Injectable clock; tests pin the date; the demo explains it | M2 |
 
-**Critical risks:** none. **M1 status (2026-12-05):** R5 closed and D1–D4 approved; nothing blocks M2. **M2 status (2026-12-05):** R12 mitigated (pinned and advanced clock tests); R20 added for M3.
+**Critical risks:** none. **M1 status (2026-12-05):** R5 closed and D1–D4 approved; nothing blocks M2. **M2 status (2026-12-05):** R12 mitigated (pinned and advanced clock tests); R20 added for M3. **M3 status (2026-12-05):** R19 and R20 closed; R21 and R22 recorded.
 
 ## 2. Assumptions
 
@@ -80,3 +82,11 @@
 | L3 | Manager PR scope = own requests + requests with a step assigned to them + requests from departments they are the configured department approver for (including documented fallback rows). FINANCE and ADMIN keep `pr:read_all` (ADMIN without values) | Matches the approval routing configuration; D5 allows ADMIN to inspect operational records |
 | L4 | Employee directory (`employee:read`, all roles) shows identity, department, role and status only. Account fields (`has_account`, `account_active`) need `admin:users`. Password hashes, session data, CSRF digests, lockout counters and login timestamps are never returned | Section 7 of the M2 brief |
 | L5 | Reports omit sections the caller may not see rather than returning zero | A zero would be a misleading (and inferable) value |
+
+## 5. Choices made in M3 where no decision existed
+
+| ID | Choice | Reason |
+|---|---|---|
+| L6 | Posting a goods receipt needs `receipt:create` **and** membership of a department listed in `RECEIVING_DEPARTMENTS` (default Procurement) | The permission alone is held by every employee; receiving is a stores/procurement duty. Configurable |
+| L7 | Only the requester may cancel an open request, with a reason | Releases a blocked or mistaken request without giving anyone else a way to alter it |
+| L8 | No duplicate override, and no automatic reassignment of blocked requests | Both would be new approval paths that the brief does not define |

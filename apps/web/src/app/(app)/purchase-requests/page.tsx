@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { DataTable, ResultCount } from "@/components/data-table";
 import { FilterBar, pickParams } from "@/components/filter-bar";
-import { ApiErrorState, DateText, EntityLink, Money, Notice, PageHeader, Qty, StatusBadge, TableSkeleton } from "@/components/ui";
+import { ApiErrorState, DateText, EntityLink, Money, PageHeader, Qty, StatusBadge, TableSkeleton } from "@/components/ui";
 import type { PagePurchaseRequestOut } from "@/lib/api-types.gen";
 import type { SearchParams } from "@/lib/page";
 import { apiGet, getCurrentUser, qs } from "@/lib/server-api";
@@ -37,9 +38,12 @@ async function Content({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
       {user.permissions.includes("pr:create") ? (
-        <Notice tone="gray">Creating purchase requests is delivered in the next milestone (M3).</Notice>
+        <div className="mb-3 flex justify-end">
+          <Link href="/purchase-requests/new" className="rounded-md bg-brand px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-strong">
+            New purchase request
+          </Link>
+        </div>
       ) : null}
-      <div className="mt-3" />
       <FilterBar action="/purchase-requests" values={v} toggles={[{ name: "open_only", label: "Open only" }, { name: "mine", label: "Raised by me" }]} />
       <ResultCount shown={page.items.length} total={page.total} restricted={page.restricted_fields} />
       <DataTable

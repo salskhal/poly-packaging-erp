@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { DataTable } from "@/components/data-table";
-import { ApiErrorState, DateText, EntityLink, KeyValues, Money, Notice, PageHeader, Qty, Section, StatusBadge, TableSkeleton } from "@/components/ui";
+import { ReceiptForm } from "@/components/receipt-form";
+import { ApiErrorState, DateText, EntityLink, KeyValues, Money, Notice, PageHeader, Qty, Restricted, Section, StatusBadge, TableSkeleton } from "@/components/ui";
 import type { PurchaseOrderDetail } from "@/lib/api-types.gen";
 import { formatDateTime } from "@/lib/format";
 import type { IdParams } from "@/lib/page";
@@ -47,7 +48,8 @@ async function Content({ params }: { params: IdParams }) {
         />
         {p.outstanding_known && p.receipt_note ? <p className="mt-3 text-xs text-muted">{p.receipt_note}</p> : null}
       </Section>
-      <Section title="Goods receipts" description="Receipt posting arrives in M3.">
+      <ReceiptForm poId={p.po_id} unit={p.unit} outstanding={p.outstanding_quantity} receiving={p.receiving} />
+      <Section title="Goods receipt history">
         <DataTable
           rows={p.goods_receipts}
           rowKey={(g) => String(g.receipt_id)}
@@ -56,7 +58,9 @@ async function Content({ params }: { params: IdParams }) {
             { header: "Receipt", cell: (g) => g.receipt_id },
             { header: "Quantity", align: "right", cell: (g) => <Qty value={g.quantity} unit={p.unit} /> },
             { header: "Received by", cell: (g) => g.received_by.name },
+            { header: "Destination", cell: (g) => <><EntityLink href={`/inventory/${g.inventory_id}`}>{g.inventory_id}</EntityLink><p className="text-xs text-muted">{g.warehouse}</p></> },
             { header: "Received at", cell: (g) => formatDateTime(g.received_at) },
+            { header: "Notes", cell: (g) => (p.restricted_fields.includes("goods_receipts.notes") ? <Restricted /> : (g.notes ?? "—")) },
           ]}
         />
       </Section>

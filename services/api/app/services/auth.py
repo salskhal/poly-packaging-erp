@@ -45,6 +45,9 @@ class AuthContext:
     permissions: frozenset[Permission]
     session_expires_at: datetime
     csrf_token_hash: str
+    # Set by the server, never from a request. Sessions are always "human"; the M4
+    # assistant must derive its context with ``access.agent_context``.
+    actor_type: str = "human"
 
     def has(self, permission: Permission) -> bool:
         return permission in self.permissions

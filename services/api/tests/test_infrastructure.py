@@ -22,7 +22,7 @@ def test_readiness_reports_schema_revision(client: TestClient) -> None:
     r = client.get("/api/health/ready")
     assert r.status_code == 200
     body = r.json()
-    assert body["status"] == "ready" and body["database"]["schema_revision"] == "0002"
+    assert body["status"] == "ready" and body["database"]["schema_revision"] == "0003"
     assert set(body["ollama"]) == {"reachable", "model", "model_installed"}
 
 

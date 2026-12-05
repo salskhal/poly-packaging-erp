@@ -438,3 +438,23 @@ FastAPI routes/business.py (thin: parse params, pass AuthContext + business date
 - **Responses:** `/api/*` responses carry `Cache-Control: no-store` and `Vary: Cookie`.
 - **Frontend:** protected pages are partial-prerendered with a data-free static shell; all business data is fetched per request inside `<Suspense>`.
 - **Types:** frontend API types are generated from OpenAPI and checked by a test.
+
+## 9. As built in M3 (write side)
+
+```text
+Browser client components (CSRF + Idempotency-Key) ── /api/* ──> routes/workflow.py (thin)
+   └─> services: purchasing · approvals · receiving · holds · notifications · audit_view
+          └─ commands.run_command: authorise -> replay check -> one transaction
+                 idempotency record + state change + audit + notifications + simulated outbox
+   └─> PostgreSQL: row locks, advisory lock (BR06), unique constraints,
+                   hold-revision triggers, append-only grants
+```
+
+Where the build differs from §5 and §7 above (this section is authoritative):
+- Reusing an idempotency key with a different body returns `409 IDEMPOTENCY_KEY_REUSED`, not `422`.
+- Concurrency uses row locks plus a request version, rather than conditional updates alone.
+- Email and Teams outbox rows are written as `SIMULATED_SENT`. There is **no delivery worker,
+  retry or `FAILED` state**; those belong to a real integration.
+- Sequence numbers may have gaps after rolled-back transactions.
+- The agent items in §6 are still design only. `access.agent_context` and the preview/submit services
+  are the prepared boundary; see the M3 report §14.

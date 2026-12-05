@@ -59,7 +59,7 @@ async function Content({ params }: { params: IdParams }) {
             rows={p.warehouses}
             rowKey={(w) => w.inventory_id}
             columns={[
-              { header: "Inventory ID", cell: (w) => w.inventory_id },
+              { header: "Inventory ID", cell: (w) => <EntityLink href={`/inventory/${w.inventory_id}`}>{w.inventory_id}</EntityLink> },
               { header: "Warehouse", cell: (w) => w.warehouse },
               { header: "On hand", align: "right", cell: (w) => <Qty value={w.on_hand_qty} unit={w.unit} /> },
               { header: "Warehouse minimum", align: "right", cell: (w) => <Qty value={w.warehouse_reorder_level} unit={w.unit} unknown="—" /> },

@@ -1,7 +1,7 @@
 # Requirements Traceability Matrix
 
 **Sources:** `requirements/Khalid_test.pdf` (6 pages, cited **P1–P6**); `requirements/Poly_Packaging_Sample_Dataset.xlsx` (sheet names cited).
-**Status values (M0 review vocabulary):** `Verified feasibility` · `Proposed` · `Planned` (designed, not built) · `Partially implemented` (named part built and tested, rest planned) · `Implemented and verified` (built **and** covered by executed checks). The per-row tables below are the M0 plan; **actual status is in the M1 and M2 status sections below** (M2 overrides M1 where both list a row) and overrides "Planned" for the rows listed.
+**Status values (M0 review vocabulary):** `Verified feasibility` · `Proposed` · `Planned` (designed, not built) · `Partially implemented` (named part built and tested, rest planned) · `Implemented and verified` (built **and** covered by executed checks). The per-row tables below are the M0 plan; **actual status is in the M1, M2 and M3 status sections below** (the later milestone wins where several list a row) and overrides "Planned" for the rows listed.
 
 ## M1 status update (2026-12-05)
 
@@ -61,6 +61,36 @@ Details: [m2-implementation-report.md](m2-implementation-report.md).
 **Not implemented in M2 (unchanged):** WF-01…07, WF-09…11, PA-*, HITL-01/02/04/05/06, BI-07, OA-05 search tool, INT-05…11.
 
 All other rows remain **Planned**.
+## M3 status update (2026-12-05)
+
+This overrides the M1 and M2 tables for the rows listed. Further evidence key:
+- **T3** = M3 pytest modules (`test_m3_*.py`, real PostgreSQL, separate connections for concurrency).
+- **BW** = real-browser workflow `apps/web/scripts/browser-workflows.mjs` (headless Chrome, 52 checks, run on an isolated instance).
+
+Details: [m3-implementation-report.md](m3-implementation-report.md).
+
+| ID | M3 status | What exists | Evidence | Remaining |
+|---|---|---|---|---|
+| ERP-05, ERP-07 | Implemented and verified | PO creation on final approval; goods receipts; balances and movement ledger | T3 `test_m3_inventory.py`, BW | Receipt reversal and stock adjustment are out of scope |
+| ERP-11 | Implemented and verified | Write-side authorisation in each command service; role x write-endpoint matrix | T3 `test_m3_security.py` | — |
+| ERP-12 | Implemented and verified | BR01–BR07 enforced by services | T3, T2 | — |
+| WF-01, 03, 04, 07 | Implemented and verified | Request creation, threshold routing, inactive-vendor block, duplicate detection | T3 `test_m3_requests.py`, `test_m3_transactions.py`, BW | Agent path (M4) |
+| WF-02 | Implemented and verified (non-AI journey) | Request, approval, PO, receipt, inventory update | T3, BW | Journey starting from email or chat (M4/M5) |
+| WF-05, 06 | Implemented and verified | PO only inside the final approval; atomic receipts | T3 | — |
+| WF-08 (BR07, P0) | Implemented and verified | Human review and release, hold revisions maintained by trigger | T3 `test_m3_holds.py`, BW | — |
+| WF-09 | Implemented and verified (email and Teams **simulated**) | In-app notification plus outbox rows | T3, BW | Real delivery not connected |
+| WF-10 | Implemented and verified | Approval list and decision UI with confirmation | T3, BW | — |
+| WF-11 | Implemented and verified | `Approval Blocked`, administrator notification, three-stage success with a test-only senior approver | T3 | No reassignment screen: cancel and resubmit |
+| HITL-01 | Partially implemented | No agent approval path: agent context is refused for human-only actions | T3 `test_agent_context_has_no_approval_path` | TS07 as an AI scenario (M4) |
+| HITL-03, 04, 05 | Implemented and verified | Assigned approver notified, decides in the UI, system creates the PO | T3, BW | — |
+| HITL-06 / SEC-09 | Implemented and verified (agent events pending) | Business audit events in the command transaction; role-aware viewer | T3 TS08, BW | Agent tool events (M4) |
+| SEC-02 | Implemented and verified | Idempotency keys, BR06 with advisory lock, unique constraints, row locks | T3 `test_m3_transactions.py` | — |
+| SEC-06 | Implemented and verified | Self-approval refused; administrators cannot approve | T3 | — |
+| INT-07, INT-08 | Partially implemented | Deterministic Python workflow; Teams and email are simulated outbox rows | T3 | Adapters and documentation (M5/M6) |
+| E2E-03 | Implemented and verified | Receipt in the UI increases stock | BW | — |
+
+**Still not implemented:** PA-*, agent tools for BI-* and OA-*, HITL-02, TS01–TS08 natural-language runs, INT-05/06/10/11.
+
 **Milestones:** M1 foundation · M2 business app · M3 workflows · M4 agents · M5 integration/hardening · M6 submission.
 **Priority** (from evaluation weights): **P0** = mandatory and scored · **P1** = strongly expected · **P2** = optional.
 

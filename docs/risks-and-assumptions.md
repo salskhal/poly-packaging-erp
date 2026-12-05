@@ -5,7 +5,7 @@
 | ID | Severity | Risk | Blocks M1? | Mitigation | Owner/when |
 |---|---|---|---|---|---|
 | R1 | **High** | Schedule: ~30 h of usable time for ~28 h of estimated work | No | Scope tiers + cut order (roadmap §3); internal target Mon 09:00 | Ongoing |
-| R2 | **High** | 8B local model unreliability (skips lookups, wrong comparisons, both observed) | No | Server-side ID resolution, computed flags, draft-token writes, small tool sets, eval suite | M4 |
+| R2 | ~~High~~ Mitigated (M4) | 8B local model unreliability (skips lookups, wrong comparisons, both observed) | No | **Mitigated in M4:** Server-side ID resolution (`purchasing.resolve`), server-generated draft tokens (`PendingDraft`), deterministic summary formatting for read tools, numeric/comparison contradiction guard (`grounding.py`), schema-constrained extraction (`OLLAMA_EXTRACTION_SCHEMA`), and live `qwen3:8b` evaluation harness (`eval_ollama.py`) | Mitigated in M4 |
 | R3 | **High** | TS01 and TS04 cannot be reproduced from a literal reading of BR05/BR06 (dataset I-1, I-2). TS05 is reproducible from statuses; only its date-based category depends on the clock (I-14) | No (decision needed by M2/M3) | Documented interpretations D1/D2; tests assert both the literal rule and the extension | M2–M3 |
 | R13 | Medium | Demo/test inputs collide with open source PRs under the BR06 extension (e.g. adhesive for EMP002 = PR-2026-004) | No | Distinct demo inputs (roadmap §3) | M4/M6 |
 | R4 | Medium | CPU-only latency (3–46 s per turn) hurts the demo | No | Pre-warm, `keep_alive`, progress indicator, concise prompts; optional `qwen3:4b` (D3); edit dead time out of the video | M4/M6 |
@@ -15,19 +15,20 @@
 | R8 | Medium | Deadline basis unconfirmed (receipt vs other start) | No | Plan for the earliest plausible deadline | — |
 | R9 | Medium | Submitting assessment files/credentials publicly | No | `.gitignore` from M1; pre-push `git ls-files` audit; decision D4 | M1/M6 |
 | R10 | Low | LangGraph/langchain-ollama API drift | No | Pin versions; minimal surface (StateGraph, controlled tool executor, interrupt, InMemorySaver) | M4 |
-| R14 | **High** | Model skips lookups and passes names as IDs to write tools (benchmark M1 ❌❌) | No | Server-side ID resolution in `draft_purchase_request`; writes only via server-issued draft token; eval case retained | M4 |
-| R15 | **High** | Model mis-compares numbers / derives wrong status ("850 is above 3000", benchmark G1) | No | Tools return computed flags and categories; UI renders trusted tool output directly for structured facts; deterministic results are authoritative | M4 |
-| R16 | Medium | Prompt injection and instruction-following are only partially controllable by prompts (4/4 resisted in a small benchmark is not a guarantee) | No | No approval tool; RBAC inside every tool; untrusted-content delimiting; HITL confirmation; re-validation on submit. Never claim prompts alone prevent injection | M4/M5 |
-| R17 | Medium | Benchmark covers 13 cases × 2 runs on mocked data: it shows feasibility, not production reliability | No | Extend the eval suite against the real tools and test DB in M4; report actual pass rates | M4 |
+| R14 | ~~High~~ Mitigated (M4) | Model skips lookups and passes names as IDs to write tools (benchmark M1 ❌❌) | No | **Mitigated in M4:** Server-side ID resolution in `draft_purchase_request`; writes execute only via server-stored `PendingDraft` + LangGraph `interrupt()` confirmation; LLM cannot call `purchasing.submit` directly | Mitigated in M4 |
+| R15 | ~~High~~ Mitigated (M4) | Model mis-compares numbers / derives wrong status ("850 is above 3000", benchmark G1) | No | **Mitigated in M4:** Tools return computed flags/categories; UI renders trusted structured tool cards directly; deterministic formatting + `grounding.py` numeric/comparison cross-checks suppress contradictions; EV-09 verified against live `qwen3:8b` | Mitigated in M4 |
+| R16 | Medium (Mitigated structurally in M4) | Prompt injection and instruction-following are only partially controllable by prompts | No | **Structurally enforced in M4:** No approval/PO/receipt/hold/SQL/admin tools exist; RBAC enforced in tool executor and services; untrusted text delimited with breakout sanitization (`sanitize_untrusted_text`); explicit HITL confirmation + revalidation on submit; live injection tests (`SYN-MAIL-004`, EV-20B, EV-22) passed | Mitigated in M4; hardened in M5 |
+| R17 | ~~Medium~~ Mitigated (M4) | Benchmark covers 13 cases × 2 runs on mocked data: it shows feasibility, not production reliability | No | **Mitigated in M4:** Replaced by reproducible live `qwen3:8b` evaluation harness (`eval_ollama.py`) against real LangGraph, real tools, and isolated PostgreSQL (`docs/agent-evaluation.md`) | Mitigated in M4 |
 | R18 | Low | Next.js 16.5 with Cache Components is newer than most reference material | No | Followed the bundled version docs; pinned exact versions; lint, typecheck, build and an HTTP login smoke test pass (M1) | M1+ |
 | R19 | ~~Medium~~ Closed | Validation residuals deferred past M1: per-page authorisation, grants for new tables, open-duplicate index blocking indefinitely, imported in-flight approvals, ADMIN read scope, PR/PO numbering at year end | No | **Resolved in M2/M3**: page and write authorisation; M3 adds no table, so grants are unchanged; the requester can cancel a stuck request, which releases the open-duplicate block; imported history is validated (D6); numbering uses the business year and global sequences (D8, tested across year end) | Closed in M3 |
 | R20 | ~~Medium~~ Closed | A recorded hold release suppressed every later BR07 hold reason (found by the M2 independent validation) | No | **Resolved in M3**: migration 0003 gives each order, customer and product a trigger-maintained `hold_revision`; a review stores the revisions it saw and is stale as soon as any hold is re-applied | Closed in M3 |
 | R21 | Medium | Idempotency records expire (7 days by default): an identical partial receipt resent with an expired key could post again while quantity is outstanding | No | State checks, outstanding limit and receipt history; production should keep keys longer or add a delivery-note reference unique per order | Accepted for prototype |
 | R22 | Low | A request in `Approval Blocked` cannot be reassigned in the application | No | Authorised configuration change, then cancel and resubmit (an identical request only 24 hours after the original submission); administrator screen is a later item | Accepted for prototype |
+| R23 | Low | Volatile in-memory assistant conversation and LangGraph `InMemorySaver` checkpoint state does not survive API restarts or multi-worker deployments | No | Bounded in-process store (`MAX_CONVERSATIONS_GLOBAL=200`, `MAX_CONVERSATIONS_PER_USER=20`, `MAX_MESSAGES_PER_CONVERSATION=60`), explicit UI persistence notice, safe `409 CONVERSATION_STATE_LOST` on confirm after restart, durable PostgreSQL `IdempotencyRecord` recovery for committed PRs; `PostgresSaver` is the production upgrade | Accepted for prototype (M4) |
 | R11 | Low | Docker Desktop / WSL instability on laptop sleep | No | Compose healthchecks (`docker compose ps`); DB volume persists | — |
 | R12 | Low | Time-dependent results (SO-203 overdue from 12-06; "this month") | No | Injectable clock; tests pin the date; the demo explains it | M2 |
 
-**Critical risks:** none. **M1 status (2026-12-05):** R5 closed and D1–D4 approved; nothing blocks M2. **M2 status (2026-12-05):** R12 mitigated (pinned and advanced clock tests); R20 added for M3. **M3 status (2026-12-05):** R19 and R20 closed; R21 and R22 recorded.
+**Critical risks:** none. **M1 status (2026-12-05):** R5 closed and D1–D4 approved; nothing blocks M2. **M2 status (2026-12-05):** R12 mitigated (pinned and advanced clock tests); R20 added for M3. **M3 status (2026-12-05):** R19 and R20 closed; R21 and R22 recorded. **M4 status (2026-12-05):** R2, R14, R15, R16, R17 mitigated and verified against real Ollama `qwen3:8b` and isolated PostgreSQL; R23 recorded for volatile `InMemorySaver`.
 
 ## 2. Assumptions
 
@@ -83,10 +84,22 @@
 | L4 | Employee directory (`employee:read`, all roles) shows identity, department, role and status only. Account fields (`has_account`, `account_active`) need `admin:users`. Password hashes, session data, CSRF digests, lockout counters and login timestamps are never returned | Section 7 of the M2 brief |
 | L5 | Reports omit sections the caller may not see rather than returning zero | A zero would be a misleading (and inferable) value |
 
-## 5. Choices made in M3 where no decision existed
+## 5. Approved prototype decisions from M3 (2026-12-05)
 
-| ID | Choice | Reason |
+Recorded explicitly as **prototype decisions, not confirmed Stallion company policies**:
+
+| ID | Prototype decision | Rationale |
 |---|---|---|
-| L6 | Posting a goods receipt needs `receipt:create` **and** membership of a department listed in `RECEIVING_DEPARTMENTS` (default Procurement) | The permission alone is held by every employee; receiving is a stores/procurement duty. Configurable |
-| L7 | Only the requester may cancel an open request, with a reason | Releases a blocked or mistaken request without giving anyone else a way to alter it |
-| L8 | No duplicate override, and no automatic reassignment of blocked requests | Both would be new approval paths that the brief does not define |
+| L6 | Only appropriately authorised Procurement personnel (`receipt:create` + `RECEIVING_DEPARTMENTS`, default `PROCUREMENT`) can post goods receipts | Separates stores/procurement receiving duties from general employee request creation; configurable |
+| L7 | Only the requester can cancel their own eligible open purchase request (with a reason) | Allows withdrawing a mistaken or blocked request without granting arbitrary edit authority to other users |
+| L8 | No duplicate override (BR06) | Prevents unapproved bypasses of duplicate-request protection |
+| L9 | Existing snapshotted approvers may remain assigned, provided their current eligibility and role are revalidated at decision time | Preserves in-flight routing stability while still blocking revoked or ineligible approvers |
+| L10 | Blocked purchase requests (`Approval Blocked`) have no reassignment interface in the current prototype | Administrator reassignment UI is deferred beyond prototype scope; cancel and resubmit is used after configuration fixes |
+
+## 6. Carried-forward M5 hardening items
+
+Explicitly deferred to M5 so M4 remained focused on the governed agentic AI layer:
+
+1. **Durable goods-receipt deduplication after idempotency-key expiry (R21):** Investigate a durable receipt operation identifier (e.g., delivery-note reference or permanent uniqueness safeguard) so retries after 7-day idempotency expiry cannot create duplicate physical receipts.
+2. **Independent revalidation of two corrected M3 medium-severity findings:** Re-verify the M3 fixes concerning financial information leakage and ineligible approvers.
+3. **Targeted M3 regression coverage:** Add targeted regression tests for the hold-panel error handling and audit-label corrections where practical.

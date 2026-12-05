@@ -162,6 +162,10 @@ def authenticate_session(db: Session, *, token: str | None, clock: Clock,
         if sess.revoked_at is None:
             sess.revoked_at, sess.revoked_reason = now, reason
             db.commit()
+        if reason in ("account_inactive", "employee_inactive"):
+            from app.agents.drafts import get_assistant_store
+
+            get_assistant_store().purge_user(user.user_id)
         raise NotAuthenticated("Session is invalid or has expired")
     if now - sess.last_seen_at >= LAST_SEEN_WRITE_INTERVAL:
         sess.last_seen_at = now
@@ -175,9 +179,12 @@ def check_csrf(ctx: AuthContext, header_token: str | None) -> bool:
 
 
 def logout(db: Session, *, ctx: AuthContext, clock: Clock) -> None:
+    from app.agents.drafts import get_assistant_store
+
     sess = db.get(UserSession, ctx.session_id)
     if sess is not None and sess.revoked_at is None:
         sess.revoked_at, sess.revoked_reason = clock.now(), "logout"
+    get_assistant_store().purge_user(ctx.user_id)
     audit.record(db, action="auth.logout", outcome="success", actor_employee_id=ctx.employee_id,
                  entity_type="user_session", entity_id=str(ctx.session_id))
     db.commit()

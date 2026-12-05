@@ -1,6 +1,6 @@
 # Microsoft Feasibility and Integration Architecture
 
-**Status:** M0. The environment findings are as reported by the candidate. The integration designs are **architecture only** unless the status table says otherwise. Microsoft claims cite Microsoft Learn (retrieved 2026-12-05).
+**Status:** Updated in M4 (2026-12-05). The environment findings are as reported by the candidate. The Microsoft integration designs remain **architecture only** unless the status table explicitly says implemented or simulated. Microsoft claims cite Microsoft Learn (retrieved 2026-12-05).
 
 ## 1. Environment access findings (reported, not re-tested)
 
@@ -24,12 +24,12 @@
 | Dynamics 365 / Dataverse | **Replaced by local implementation** | PostgreSQL schema + FastAPI services implement the ERP entities and workflows | D365 Supply Chain Management (F&O) or Business Central; or Dataverse custom tables for a Power Apps–based solution |
 | `ErpGateway` interface | **Planned (Postgres adapter only)** | All services call the gateway/repositories | `DataverseGateway` / `FnoODataGateway`: **architecture only** |
 | Microsoft Graph | **Architecture only** | Adapter interfaces + documented calls | Entra app registration, least-privilege permissions |
-| Outlook | **Simulated (functional local adapter)** | `LocalMailboxAdapter` reads synthetic sample emails from `seed/sample_emails/` | Graph `GET /users/{mailbox}/mailFolders/inbox/messages/delta` + change notifications |
-| SharePoint | **Simulated (functional local adapter)** | Synthetic policy docs in `seed/documents/`, indexed with PostgreSQL FTS | Graph driveItem listing/search on a policy library |
-| Microsoft Teams | **Simulated** | `outbound_messages` row with an Adaptive Card payload, status `SIMULATED_SENT`; visible in an admin "Outbox" page | Teams Workflows webhook or Graph chat message / bot |
-| Power Automate | **Planned: equivalent in Python** | Deterministic approval workflow services | Optional: Power Automate approvals over Dataverse |
+| Outlook | **Simulated (functional local adapter — M4)** | `app/integrations/mailbox.py` (**Local sample mailbox — Outlook simulation.**) reads allowlisted synthetic sample emails from `seed/sample_emails/` | Graph `GET /users/{mailbox}/mailFolders/inbox/messages/delta` + change notifications |
+| SharePoint | **Simulated (functional local adapter — M4)** | `app/services/documents.py` (**Local policy library — SharePoint simulation.**) searches synthetic policy docs in `seed/documents/` via PostgreSQL FTS with classification filtering | Graph driveItem listing/search on a policy library |
+| Microsoft Teams | **Simulated (M3)** | `outbound_messages` row with an Adaptive Card payload, status `SIMULATED_SENT` | Teams Workflows webhook or Graph chat message / bot |
+| Power Automate | **Implemented as deterministic Python equivalent (M3)** | Deterministic approval workflow services (not live Power Automate) | Optional: Power Automate approvals over Dataverse |
 | Entra ID | **Architecture only** | Local username/password (Argon2id) + server-side session cookie (implemented and verified in M1) | OIDC sign-in, app roles mapped to RBAC |
-| AI agents + LLM | **Planned (M4); local LLM feasibility verified in M0** | LangGraph + Ollama `qwen3:8b`, local | Same pattern; optionally Azure OpenAI / Foundry, or D365 ERP MCP tools |
+| AI agents + LLM | **Implemented and verified (M4)** | LangGraph `StateGraph` (`InMemorySaver`, `interrupt()`) + `langchain-ollama` (`qwen3:8b`, local CPU) with 18 role-filtered typed tools | Same pattern; optionally Azure OpenAI / Foundry, or D365 ERP MCP tools |
 
 **Wording rule for all deliverables:** never say "sent to Teams", "read from Outlook" or "stored in SharePoint" without the word *simulated* or *local*.
 

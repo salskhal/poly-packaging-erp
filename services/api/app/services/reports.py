@@ -12,7 +12,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.permissions import Permission
+from app.core.permissions import Permission, permissions_for
 from app.models import ApprovalStep, DepartmentApprover, PurchaseRequest
 from app.models.procurement import PR_OPEN_STATUSES
 from app.schemas.inventory import CoverageStatus
@@ -36,11 +36,20 @@ DERIVATION = ("Tasks are derived at request time from approval steps, purchase r
               "only) invoices. Nothing is stored; a task disappears when its source record changes.")
 
 
+def _has_task_visibility(ctx: AuthContext, perm: Permission) -> bool:
+    """Read-only task visibility: for agent contexts (which strip human-only
+    write permissions), still surface human-action reminders for the caller's
+    live DB role without granting any write capability."""
+    if ctx.has(perm):
+        return True
+    return ctx.actor_type == "agent_tool" and perm in permissions_for(ctx.role)
+
+
 def operational_departments(db: Session, ctx: AuthContext) -> set[str]:
     """The caller's own department plus, for managers, the departments they are the
     configured department approver for (including documented fallback rows)."""
     depts = {ctx.department_code}
-    if ctx.role == "MANAGER" and ctx.has(Permission.APPROVAL_DECIDE):
+    if ctx.role == "MANAGER" and _has_task_visibility(ctx, Permission.APPROVAL_DECIDE):
         depts |= set(db.scalars(select(DepartmentApprover.department_code)
                                 .where(DepartmentApprover.approver_employee_id == ctx.employee_id)))
     return depts
@@ -62,6 +71,21 @@ def derive_tasks(db: Session, ctx: AuthContext, *, as_of: date, timezone: str) -
                 detail=f"{r.requester.name} requests {r.quantity.normalize():f} {r.unit} of "
                        f"{r.material.name} from {r.vendor.name}. {a.eligibility_note}",
                 entity_type="purchase_request", entity_id=a.pr_id, audience="assigned approver")
+    elif _has_task_visibility(ctx, Permission.APPROVAL_DECIDE):
+        rows = db.execute(
+            select(ApprovalStep, PurchaseRequest)
+            .join(PurchaseRequest, PurchaseRequest.pr_id == ApprovalStep.pr_id)
+            .where(ApprovalStep.approver_id == ctx.employee_id, ApprovalStep.status == "Pending")
+            .order_by(PurchaseRequest.request_date, ApprovalStep.pr_id, ApprovalStep.sequence)
+        ).all()
+        for step, pr in rows:
+            add(task_id=f"approval:{pr.pr_id}:{step.sequence}", task_type="APPROVAL_DECISION",
+                priority="high" if pr.priority in ("High", "Urgent") else "normal",
+                title=f"Decide {pr.pr_id} ({step.approval_level.replace('_', ' ').lower()} stage)",
+                detail=(f"Pending {step.approval_level.replace('_', ' ').lower()} approval for "
+                        f"{pr.quantity.normalize():f} {pr.unit} of {pr.material_id} "
+                        f"from {pr.vendor_id}. Requires human approval in the ERP portal."),
+                entity_type="purchase_request", entity_id=pr.pr_id, audience="assigned approver")
 
     for pr in db.scalars(select(PurchaseRequest)
                          .where(PurchaseRequest.requester_id == ctx.employee_id,
@@ -99,15 +123,15 @@ def derive_tasks(db: Session, ctx: AuthContext, *, as_of: date, timezone: str) -
 
     if ctx.has(Permission.SALES_READ):
         attention = sales.orders_requiring_attention(db, ctx, as_of=as_of, timezone=timezone).orders
-        if ctx.has(Permission.SO_HOLD_REVIEW):
+        if _has_task_visibility(ctx, Permission.SO_HOLD_REVIEW):
             for so in (o for o in attention if o.attention.is_blocked):
                 add(task_id=f"hold-review:{so.so_id}", task_type="HOLD_REVIEW", priority="high",
                     title=f"Hold review required for {so.so_id} ({so.customer.name})",
                     detail=" ".join(r.message for r in so.attention.reasons
                                     if r.category.value == "BLOCKED")
-                    + (" Release is authorised: release the order."
+                    + (" Release is authorised: release the order in the ERP portal."
                        if so.hold.review_state == "RELEASE_AUTHORISED"
-                       else " Record a hold review on the order."),
+                       else " Record a hold review on the order in the ERP portal."),
                     entity_type="sales_order", entity_id=so.so_id, audience="hold reviewer")
         if "SALES" in depts:
             for so in attention:
@@ -138,7 +162,7 @@ def derive_tasks(db: Session, ctx: AuthContext, *, as_of: date, timezone: str) -
                            "Synthetic demonstration receivables.",
                     entity_type="customer", entity_id=c.customer.id, audience="finance")
 
-    if ctx.has(Permission.ADMIN_APPROVAL_CONFIG):
+    if _has_task_visibility(ctx, Permission.ADMIN_APPROVAL_CONFIG):
         for pr in db.scalars(select(PurchaseRequest).where(PurchaseRequest.status == "Approval Blocked")
                              .order_by(PurchaseRequest.pr_id)):
             add(task_id=f"blocked-approval:{pr.pr_id}", task_type="RESOLVE_BLOCKED_APPROVAL",

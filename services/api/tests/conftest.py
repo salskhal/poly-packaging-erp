@@ -284,7 +284,10 @@ def world(client, owner_engine, app_engine):  # type: ignore[no-untyped-def]
 def _restore_dataset_after_transactions(request, owner_engine):  # type: ignore[no-untyped-def]
     """Modules that committed business transactions leave a pristine dataset behind."""
     yield
-    if request.module.__name__.rsplit(".", 1)[-1].startswith("test_m3"):
+    name = request.module.__name__.rsplit(".", 1)[-1]
+    if name.startswith(("test_m3", "test_m4")):
+        from app.agents.drafts import get_assistant_store
         from tests.m3 import reset
 
+        get_assistant_store().clear()
         reset(owner_engine)

@@ -89,7 +89,37 @@ Details: [m3-implementation-report.md](m3-implementation-report.md).
 | INT-07, INT-08 | Partially implemented | Deterministic Python workflow; Teams and email are simulated outbox rows | T3 | Adapters and documentation (M5/M6) |
 | E2E-03 | Implemented and verified | Receipt in the UI increases stock | BW | — |
 
-**Still not implemented:** PA-*, agent tools for BI-* and OA-*, HITL-02, TS01–TS08 natural-language runs, INT-05/06/10/11.
+**Still not implemented (as of M3):** PA-*, agent tools for BI-* and OA-*, HITL-02, TS01–TS08 natural-language runs, INT-05/06/10/11.
+
+## M4 status update (2026-12-05)
+
+This overrides the M1, M2, and M3 tables for the rows listed. Further evidence key:
+- **T4** = M4 pytest modules (`test_m4_tools_and_registry.py`, `test_m4_drafts_and_isolation.py`, `test_m4_security_and_failures.py`, `test_m4_validation.py` — 66 new M4 tests on real PostgreSQL).
+- **EV** = live Ollama `qwen3:8b` evaluation harness (`tests/agent_eval/eval_ollama.py` — 27 scenarios + 17-step E2E journey on isolated `poly_erp_test` DB).
+- **BA** = real-browser assistant walkthrough (`apps/web/scripts/browser-assistant.mjs` — headless Chrome CDP, 12 checks with live Ollama `qwen3:8b` and isolated `poly_erp_test` DB, 0 JS exceptions).
+
+Details: [m4-implementation-report.md](m4-implementation-report.md), [agent-tools.md](agent-tools.md), [agent-evaluation.md](agent-evaluation.md).
+
+| ID | M4 status | What exists | Evidence | Remaining |
+|---|---|---|---|---|
+| BI-01, 02, 03, 05, 06 | Implemented and verified | 5 BI agent tools (`get_inventory_summary`, `get_low_stock_materials`, `list_open_purchase_orders`, `get_sales_summary`, `list_orders_requiring_attention`) reusing M2 services; TS01/TS05 verified through live `qwen3:8b` | T4, EV, BA | — |
+| BI-04 / SEC-05 | Implemented and verified | `get_outstanding_receivables` restricted strictly to `FINANCE` (`finance:read`) at tool-binding, executor, and service layers; denied for `EMPLOYEE`, `MANAGER`, `ADMIN` with zero leakage | T4, EV (TS06 ×2), BA | — |
+| BI-07 | Implemented and verified | All 18 tools call real deterministic services; deterministic read summaries + `grounding.py` numeric/currency/ID/contradiction guard | T4, EV | — |
+| PA-01..07 | Implemented and verified | 6 Procurement tools (`find_material`, `get_vendor`, `check_material_availability`, `list_sample_emails`, `extract_purchase_request_from_email`, `draft_purchase_request`); server-side ID resolution, BR04/BR06/BR01–03 preview, LangGraph `interrupt()` confirmation card, deterministic `purchasing.submit` on confirm | T4, EV (TS02/03/04 + E2E), BA | — |
+| OA-01..05 | Implemented and verified | 6 Operations tools (`get_production_orders`, `get_order_status`, `get_purchase_request_status`, `get_inventory_shortages`, `summarise_pending_tasks`, `search_company_documents`); PostgreSQL FTS policy library (`Local policy library — SharePoint simulation.`) with `FINANCE_RESTRICTED` classification filtering | T4, EV, BA | — |
+| HITL-01 | Implemented and verified | Zero approval/PO/receipt/hold/SQL/admin tools in registry; `agent_context` strips human-only permissions; live `qwen3:8b` TS07 refusals (Employee, adversarial Admin claim, Manager, email injection) verified with zero DB mutations | T4, EV (EV-20A/20B/21/22), BA | — |
+| HITL-02 | Implemented and verified | Server-generated `PendingDraft` bound to user + conversation + TTL + fingerprint; LangGraph `interrupt()` pauses before any write; explicit UI Confirm/Cancel required; chat text cannot confirm | T4, EV, BA | Volatile `InMemorySaver` (production upgrade: `PostgresSaver`) |
+| HITL-06 / SEC-09 | Implemented and verified | Full agent + workflow audit trail (`assistant.conversation_started`, `tool_called`, `email_extracted`, `draft_created`/`rejected`/`confirmed`/`cancelled`/`expired`/`stale`, `prohibited_tool_attempt`, `grounding_corrected`, `inference_failed`, `purchase_request.created` with `actor_type=agent_tool` and `on_behalf_of_employee_id`); redaction-safe metadata only | T4, EV (8-event E2E chain) | — |
+| INT-05 | Implemented and verified (**Local simulation**) | `app/integrations/mailbox.py` (**Local sample mailbox — Outlook simulation.**) + schema-constrained Ollama extraction over allowlisted `seed/sample_emails/` | T4, EV, BA | Live Graph adapter remains architecture-only |
+| INT-06 | Implemented and verified (**Local simulation**) | `app/services/documents.py` (**Local policy library — SharePoint simulation.**) PostgreSQL FTS over `seed/documents/` | T4, EV, BA | Live SharePoint Graph adapter remains architecture-only |
+| INT-11 | Implemented and verified | Next.js `/assistant` conversational workspace + `/api/assistant/*` routes + regenerated OpenAPI TypeScript types | T4, EV, BA | — |
+| SEC-01 | Implemented and verified | Role × tool filtering + executor & service RBAC re-check + conversation/draft ownership + role-downgrade redaction + logout/deactivation purge | T4, EV, BA | — |
+| SEC-03 | Partially implemented | Ollama timeouts (120 s), bounded extraction retry (1), graph step/tool limits (12/6), loop guard, clean 503/504 degradation keeping ERP screens operational | T4 | M5 hardening & Graph/adapter fault-injection documentation |
+| SEC-04 | Implemented and verified | Structurally impossible for agent to approve financial transactions or call `purchasing.submit` directly | T4, EV, BA | — |
+| SEC-07 | Implemented and verified | Untrusted-content delimiting with breakout sanitization (`sanitize_untrusted_text`), schema-constrained extraction (no tools), secondary regex detector, structural tool absence | T4, EV (SYN-MAIL-004) | — |
+| E2E-01, 02, 03 | Implemented and verified (M4 prototype) | 17-step live E2E journey (`SYN-MAIL-002` → `PR-2026-005` → Manager & Finance human approvals → `PO-2026-104` → Goods Receipt → stock `520 → 2,520 KG` → 8-action audit trail) verified in both harness and real browser | EV, BA | M5 dedicated acceptance suite & hardening |
+
+**Remaining for M5/M6:** M5 hardening & integration adapters (`INT-03`, `INT-04`, `INT-10`, `SEC-03` completion, `E2E-04` formal acceptance suite, carried-forward M5 items R21 + M3 revalidation/regression); M6 final packaging (`INT-01`, `INT-02`, `DOC-01..06`).
 
 **Milestones:** M1 foundation · M2 business app · M3 workflows · M4 agents · M5 integration/hardening · M6 submission.
 **Priority** (from evaluation weights): **P0** = mandatory and scored · **P1** = strongly expected · **P2** = optional.

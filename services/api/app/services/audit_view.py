@@ -18,11 +18,13 @@ from app.services.access import require
 from app.services.auth import AuthContext
 
 OPEN_KEYS = frozenset({
-    "approver_id", "balance_after", "basis", "blocked_reason", "channel", "code", "codes",
-    "decision", "error_type", "existing_pr_id", "hold_snapshot", "holds", "imported_step",
-    "inventory_id", "level", "material_id", "method", "operation", "path", "permission", "po_id",
-    "pr_id", "quantity", "reason", "receipt_id", "resource", "reviewed_by", "sequence", "status",
-    "status_from", "status_to", "step_id", "unit", "vendor_id",
+    "approver_id", "balance_after", "basis", "blocked_reason", "capability_group", "channel",
+    "code", "codes", "conversation_id", "decision", "draft_id", "duration_ms", "email_id",
+    "error_type", "existing_pr_id", "grounding_corrected", "hold_snapshot", "holds",
+    "imported_step", "injection_detected", "inventory_id", "level", "material_id", "method",
+    "model", "operation", "path", "permission", "po_id", "pr_id", "quantity", "reason",
+    "receipt_id", "recovered", "resource", "reviewed_by", "sequence", "status", "status_from",
+    "status_to", "step_count", "step_id", "tool_name", "unit", "vendor_id",
 })
 # Commercial amounts and user-typed text (which may mention amounts).
 RESTRICTED_KEYS = frozenset({"total_value_aed", "unit_cost_aed", "comment", "review_reason"})

@@ -59,6 +59,10 @@ ALLOWED_MUTATIONS = {
     "/api/sales-orders/{so_id}/hold-review",
     "/api/sales-orders/{so_id}/release",
     "/api/notifications/{notification_id}/read",
+    "/api/assistant/conversations",
+    "/api/assistant/conversations/{conversation_id}/messages",
+    "/api/assistant/conversations/{conversation_id}/confirm",
+    "/api/assistant/conversations/{conversation_id}/cancel",
 }
 
 

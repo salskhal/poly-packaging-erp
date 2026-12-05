@@ -11,7 +11,8 @@
     "smoke": "node scripts/smoke.mjs",
     "smoke:business": "node scripts/smoke-business.mjs",
     "browser": "node scripts/browser-walkthrough.mjs",
-    "browser:workflows": "node scripts/browser-workflows.mjs"
+    "browser:workflows": "node scripts/browser-workflows.mjs",
+    "browser:assistant": "node scripts/browser-assistant.mjs"
   },
   "dependencies": {
     "next": "16.5.0",

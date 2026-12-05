@@ -456,5 +456,31 @@ Where the build differs from §5 and §7 above (this section is authoritative):
 - Email and Teams outbox rows are written as `SIMULATED_SENT`. There is **no delivery worker,
   retry or `FAILED` state**; those belong to a real integration.
 - Sequence numbers may have gaps after rolled-back transactions.
-- The agent items in §6 are still design only. `access.agent_context` and the preview/submit services
-  are the prepared boundary; see the M3 report §14.
+- The agent items in §6 were design-only in M3 and are now implemented as built in §10 below.
+
+## 10. As built in M4 (agentic AI assistant)
+
+```text
+Browser (/assistant, CSRF cookie) ── /api/assistant/* ──> routes/assistant.py (thin)
+   └─> agents/service.py (conversation ownership, rec.lock -> draft.lock, role-change hygiene)
+          └─> LangGraph StateGraph (InMemorySaver checkpointer; ContextVar runtime isolation)
+                 ├─ agent node (ChatOllama qwen3:8b + role-filtered schemas from 18-tool registry)
+                 ├─ tools node (controlled execute_tool: agent_context, RBAC re-check, Pydantic,
+                 │              loop guard, max 6 tool calls / 12 graph steps, audit events)
+                 │    ├─ BI (6 read tools)           -> inventory, procurement, finance, sales
+                 │    ├─ Procurement (6 read/draft)  -> purchasing.resolve/preview, mailbox, extraction
+                 │    └─ Operations (6 read tools)   -> sales, procurement, reports, documents (FTS)
+                 ├─ confirm_draft node (LangGraph interrupt() pause; zero DB commit)
+                 │    └─ resumed ONLY via POST /api/assistant/conversations/{id}/confirm or /cancel
+                 ├─ submit_draft node (deterministic purchasing.submit + draft-{draft_id} idempotency)
+                 └─ grounding_guard node (contradiction & numeric check + deterministic summary)
+```
+
+Where the M4 build refines or differs from §6 above (this section is authoritative):
+- **Single agent node + 18 typed read/preview tools** across the three logical capability groups (`business_intelligence`, `procurement`, `operations`). No separate LLM router call was added; live `qwen3:8b` evaluation achieved 100% tool selection accuracy without one.
+- **No `submit_purchase_request` LLM tool:** submission is never callable by the model. `draft_purchase_request` runs `purchasing.preview`, stages a server-generated `PendingDraft` (bound to `user_id`, `employee_id`, `conversation_id`, `draft_id`, 15-minute TTL, canonical `PurchaseRequestInput`, and SHA-256 `fingerprint`), and routes into `confirm_draft` (`interrupt()`). Only an authenticated human `POST .../confirm` request revalidates permissions, freshness, and active interrupt state before resuming LangGraph into the deterministic `submit_draft` node.
+- **Non-serializable runtime isolation:** `Session`, `AuthContext`, and `Settings` are passed via `contextvars.ContextVar` outside LangGraph state so credentials and DB handles never enter `InMemorySaver` checkpoints.
+- **Role-change and logout hygiene:** `AssistantStore` tracks `last_role` and tags stored messages with their live `required_permissions`. Role downgrades redact prior restricted messages and drop the checkpoint; logout and account deactivation purge all in-memory conversations and checkpoints for the user.
+- **Section 19 CPU latency & reliability optimisation:** Once Ollama selects a self-contained read tool (`TERMINAL_READ_TOOLS`) or read-only availability/vendor lookup, the graph transitions directly to `grounding_guard` and formats the authoritative tool payload deterministically, eliminating a second 60–90 s CPU summary call and preventing 8B numerical comparison errors. When model prose is generated, `verify_and_ground_response` checks for prohibited-action claims, premature submission claims, fabricated IDs, numerical contradictions, and currency mismatches.
+- **Honest integration boundaries:** Ollama (`qwen3:8b`), LangGraph, FastAPI, Next.js, and PostgreSQL are implemented and functional. Outlook is **Local sample mailbox — Outlook simulation.** (`seed/sample_emails/`). SharePoint is **Local policy library — SharePoint simulation.** (`documents` / `document_chunks` PostgreSQL FTS). Teams & Email notifications remain simulated outbox rows. Dynamics 365 / Dataverse / Graph / Entra ID remain architecture-only.
+- **Known prototype limitation:** `InMemorySaver` and `AssistantStore` are volatile in-process memory (bounded to 200 global conversations, 20 per user, 60 messages per conversation). Pending drafts do not survive an API restart (confirm returns `409 CONVERSATION_STATE_LOST`), whereas already-committed purchase requests are durable in PostgreSQL and recover safely via `IdempotencyRecord`. See [docs/m4-implementation-report.md](m4-implementation-report.md), [docs/agent-tools.md](agent-tools.md), and [docs/agent-evaluation.md](agent-evaluation.md).

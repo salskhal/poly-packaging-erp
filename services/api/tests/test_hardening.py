@@ -65,6 +65,7 @@ def test_new_login_revokes_the_presented_session(client: TestClient, fixture_use
     assert client.cookies.get(SETTINGS.session_cookie_name) != first
     assert q(owner_engine, "SELECT count(*) FROM user_sessions s JOIN user_accounts a USING (user_id) "
              "WHERE a.employee_id=:e AND s.revoked_reason='superseded_by_login'", e=fixture_user)[0][0] == 1
+    client.cookies.clear()
     client.cookies.set(SETTINGS.session_cookie_name, first)
     assert client.get("/api/auth/me").status_code == 401
 

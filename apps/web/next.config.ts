@@ -8,6 +8,11 @@ const apiInternalUrl = (process.env.API_INTERNAL_URL ?? "http://127.0.0.1:8000")
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Local CPU Ollama inference on qwen3:8b can take 30-90s on cold load or multi-step
+  // email extraction; raise the rewrite proxy timeout above Next.js's 30s default.
+  experimental: {
+    proxyTimeout: 180_000,
+  },
   // Self-contained server bundle for the Docker image only (see Dockerfile).
   output: process.env.NEXT_STANDALONE === "1" ? "standalone" : undefined,
   poweredByHeader: false,

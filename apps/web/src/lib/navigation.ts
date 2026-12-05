@@ -10,6 +10,7 @@ export type NavItem = {
 
 export const NAV_ITEMS: NavItem[] = [
   { label: "Overview", href: "/", section: "", available: true },
+  { label: "AI Assistant", href: "/assistant", section: "", permission: "assistant:use", available: true },
   { label: "Notifications", href: "/notifications", section: "", available: true },
   { label: "Inventory", href: "/inventory", section: "Operations", permission: "inventory:read", available: true },
   { label: "Raw materials", href: "/raw-materials", section: "Operations", permission: "catalog:read", available: true },
@@ -26,7 +27,6 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Employees", href: "/employees", section: "Organisation", permission: "employee:read", available: true },
   { label: "Audit trail", href: "/audit", section: "Organisation", permission: "audit:read_all", available: true },
   { label: "Documents", href: "/documents", section: "Later milestones", permission: "docs:read", available: false },
-  { label: "Assistant", href: "/assistant", section: "Later milestones", permission: "assistant:use", available: false },
   { label: "Administration", href: "/admin", section: "Later milestones", permission: "admin:users", available: false },
 ];
 

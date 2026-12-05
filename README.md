@@ -1,25 +1,37 @@
 # Poly Packaging ERP — prototype with an agentic AI layer
 
 A PostgreSQL-backed ERP prototype for Poly Packaging (the fallback the assessment allows when no
-Dynamics 365 environment is available), with a FastAPI backend, a Next.js portal and, in later
-milestones, a local-LLM assistant (LangGraph + Ollama).
+Dynamics 365 environment is available), with a FastAPI backend, a Next.js portal, and a governed
+local-LLM assistant (LangGraph + Ollama `qwen3:8b`).
 
-> **Status: M3 (transactional business workflows).** On top of the schema, importer, authentication
-> (M1) and role-scoped reads and reports (M2), the portal now creates purchase requests, routes and
-> records human approvals, creates purchase orders, posts goods receipts, reviews and releases sales
-> holds, and shows notifications and the audit trail. **Not built yet:** the AI assistant (M4) and the
-> Microsoft integration adapters (M5). Email and Teams messages are **simulated**; nothing connects to
-> Microsoft services.
-> See [docs/m3-implementation-report.md](docs/m3-implementation-report.md),
-> [docs/m2-implementation-report.md](docs/m2-implementation-report.md) and
+> **Status: M4 (governed agentic AI assistant).** On top of the schema, importer, authentication
+> (M1), role-scoped reads and reports (M2), and transactional procurement/approval/receipt/hold
+> workflows (M3), the portal now includes the **AI Assistant** (`/assistant`) powered by LangGraph
+> (`StateGraph`, `InMemorySaver`, `interrupt()`) and local Ollama `qwen3:8b` across 18 role-filtered
+> typed tools in three logical capability groups (Business Intelligence, Procurement, Operations).
+> Purchase requests proposed from chat or the local sample mailbox require explicit human confirmation
+> before submission; financial approvals, PO creation, goods receipts, and hold releases remain
+> strictly human-only in the ERP portal.
+>
+> **Integration status disclosure:** PostgreSQL ERP, FastAPI, Next.js, LangGraph orchestration, and
+> local Ollama `qwen3:8b` are implemented and functional. Outlook is **Local sample mailbox — Outlook
+> simulation.** (`seed/sample_emails/`). SharePoint is **Local policy library — SharePoint
+> simulation.** (PostgreSQL full-text search over `seed/documents/`). Email and Teams notifications
+> are **simulated** outbox rows. Power Automate is represented by deterministic Python workflow
+> services. Dynamics 365, Dataverse, Microsoft Graph, and Entra ID remain architecture-only.
+>
+> See [docs/m4-implementation-report.md](docs/m4-implementation-report.md),
+> [docs/agent-tools.md](docs/agent-tools.md), [docs/agent-evaluation.md](docs/agent-evaluation.md),
+> [docs/m3-implementation-report.md](docs/m3-implementation-report.md),
+> [docs/m2-implementation-report.md](docs/m2-implementation-report.md), and
 > [docs/m1-implementation-report.md](docs/m1-implementation-report.md).
 
 | Component | Technology | Runs |
 |---|---|---|
 | Database | PostgreSQL 16.16 | Docker (`127.0.0.1:5433`) |
-| API | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2, uv | Native Windows (dev) or Docker |
+| API | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2, LangGraph, uv | Native Windows (dev) or Docker |
 | Web | Next.js 16.5 (App Router), React 19, TypeScript, Tailwind CSS 4 | Native Windows (dev) or Docker |
-| LLM (M4) | Ollama `qwen3:8b` | Windows host only (`127.0.0.1:11434`), never in Compose |
+| LLM | Ollama `qwen3:8b` (`langchain-ollama`) | Windows host only (`127.0.0.1:11434`), never in Compose |
 
 ## 1. Prerequisites
 
@@ -176,9 +188,16 @@ npm run browser
 # $env:WEB_URL="http://127.0.0.1:3001"; $env:WORKFLOWS_ON_DISPOSABLE_DATA="yes"
 npm run browser:workflows
 
+# M4 AI assistant real-browser walkthrough (live Ollama qwen3:8b + disposable test DB):
+# $env:WEB_URL="http://127.0.0.1:3001"; $env:WORKFLOWS_ON_DISPOSABLE_DATA="yes"
+node scripts/browser-assistant.mjs
+
+# M4 live local-model evaluation harness (27 scenarios + 17-step E2E on isolated poly_erp_test):
+Set-Location ..\..\services\api
+uv run python tests/agent_eval/eval_ollama.py
+
 # API contract: regenerate the frontend types after changing a backend schema
 # (tests/test_m2_contract.py fails while they are out of date)
-Set-Location ..\..\services\api
 uv run python scripts/export_ts_types.py
 ```
 
@@ -193,6 +212,15 @@ uv run python scripts/export_ts_types.py
 | Notifications / audit trail | everyone / laila, imran | sidebar |
 
 Settings: `RECEIVING_DEPARTMENTS` (default `PROCUREMENT`) and `IDEMPOTENCY_TTL_HOURS` (default 168).
+
+## Governed AI Assistant (M4)
+
+- Open `/assistant` after signing in (requires Ollama running locally on `127.0.0.1:11434` with `qwen3:8b`).
+- Capabilities are role-filtered across **Business Intelligence** (6 read tools), **Procurement** (6 read/preview/extraction tools), and **Operations** (6 read/policy tools).
+- Sample procurement emails (`SYN-MAIL-001`..`SYN-MAIL-004`) are read from the allowlisted local folder (`Local sample mailbox — Outlook simulation.`).
+- Company policies (`POL-*`) are searched via PostgreSQL full-text search (`Local policy library — SharePoint simulation.`).
+- Proposed purchase requests pause in LangGraph `interrupt()` and display a server-calculated confirmation card; nothing is written to PostgreSQL until the authenticated user explicitly clicks **Confirm & Submit**.
+- If Ollama is offline or times out, the assistant returns a clean 503/504 message while all ERP portal workflows remain fully operational.
 
 ## 14. Stop local services safely
 
@@ -223,14 +251,15 @@ returns no internal details. All published ports are bound to `127.0.0.1`.
 ## Repository layout
 
 ```text
-apps/web/                  Next.js portal (login, shell, M2 business pages under src/app/(app))
+apps/web/                  Next.js portal (login, shell, M2/M3 business pages, M4 /assistant workspace)
 services/api/app/core/     config, db session, clock, errors, logging, middleware, security, permissions
 services/api/app/models/   SQLAlchemy models (25 tables)
-services/api/app/schemas/  request/response models
-services/api/app/services/ business services: auth, audit, access (authorisation), catalog,
-                           inventory, procurement, sales, finance, reports (M3 adds workflows)
-services/api/app/api/      FastAPI routes (thin; business read routes in routes/business.py)
-services/api/app/integrations/  adapters (Ollama probe; mail/documents/Teams adapters in M4/M5)
+services/api/app/schemas/  request/response models (including assistant schemas)
+services/api/app/services/ business services: auth, audit, access, catalog, inventory, procurement,
+                           sales, finance, reports, documents, purchasing, approvals, receiving, holds
+services/api/app/agents/   M4 LangGraph workflow, 18-tool registry, drafts store, extraction, grounding
+services/api/app/api/      FastAPI routes (thin; business, workflow, and assistant routes)
+services/api/app/integrations/  adapters (Ollama probe, local sample mailbox simulation)
 services/api/migrations/   Alembic migrations (hand-reviewed)
 services/api/seed/         workbook importer, synthetic supplements, policy docs, sample emails
 services/api/tests/        pytest suite (real PostgreSQL)

@@ -33,6 +33,34 @@ export type AssignedApproval = {
   approval_blockers: Issue[];
 };
 
+export type AssistantMessageOut = {
+  message_id: string;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+  capability_groups?: ("business_intelligence" | "procurement" | "operations")[];
+  execution_events?: ExecutionEvent[];
+  tool_results?: ToolResultBlock[];
+  record_refs?: RecordRef[];
+  policy_refs?: PolicyRef[];
+  draft?: PurchaseRequestDraftOut | null;
+  clarification_needed?: boolean;
+  permission_denied?: boolean;
+  grounding_corrected?: boolean;
+  model_used?: string | null;
+  latency_ms?: number | null;
+};
+
+export type AssistantStatusOut = {
+  ollama_reachable: boolean;
+  model: string;
+  model_installed: boolean | null;
+  available_tools: ToolSpecOut[];
+  available_capabilities: ("business_intelligence" | "procurement" | "operations")[];
+  integration_labels: Record<string, string>;
+  persistence_notice: string;
+};
+
 export type Attention = {
   requires_attention: boolean;
   level: AttentionLevel;
@@ -85,6 +113,20 @@ export type AuditPage = {
 export type CancelInput = {
   reason: string;
   expected_version: number;
+};
+
+export type ConversationCreateInput = {
+  title?: string | null;
+};
+
+export type ConversationOut = {
+  conversation_id: string;
+  created_at: string;
+  updated_at: string;
+  messages: AssistantMessageOut[];
+  active_draft?: PurchaseRequestDraftOut | null;
+  available_capabilities: ("business_intelligence" | "procurement" | "operations")[];
+  persistence_notice: string;
 };
 
 export type CoverageStatus = "SUFFICIENT" | "BELOW_REORDER_UNCOVERED" | "BELOW_REORDER_COVERED_BY_INBOUND" | "BELOW_REORDER_INBOUND_UNCONFIRMED";
@@ -156,6 +198,38 @@ export type DecisionResult = {
   purchase_order_id: string | null;
 };
 
+export type DocumentListOut = {
+  source_label?: string;
+  disclosure?: string;
+  documents: DocumentSummaryOut[];
+};
+
+export type DocumentSummaryOut = {
+  doc_id: string;
+  title: string;
+  doc_type: string;
+  classification: string;
+  effective_date: string | null;
+  record_source: string;
+};
+
+export type DraftActionResult = {
+  conversation_id: string;
+  draft: PurchaseRequestDraftOut;
+  purchase_request?: PurchaseRequestResult | null;
+  assistant_message: AssistantMessageOut;
+  stale_replacement_draft?: PurchaseRequestDraftOut | null;
+};
+
+export type DraftCancelInput = {
+  draft_id: string;
+  reason?: string | null;
+};
+
+export type DraftConfirmInput = {
+  draft_id: string;
+};
+
 export type DuplicateMatch = {
   pr_id: string;
   basis: "open_request" | "within_24_hours";
@@ -191,6 +265,16 @@ export type EmployeeOut = {
   status: string;
   record_source: string;
   account: EmployeeAccount | null;
+};
+
+export type ExecutionEvent = {
+  step: number;
+  kind: "intent" | "tool_call" | "validation" | "interrupt" | "submission" | "refusal" | "error";
+  capability_group?: "business_intelligence" | "procurement" | "operations" | null;
+  tool_name?: string | null;
+  label: string;
+  status: "ok" | "denied" | "error" | "awaiting_confirmation";
+  duration_ms?: number | null;
 };
 
 export type FinishedGoodPosition = {
@@ -384,6 +468,11 @@ export type MaterialStockPosition = {
   inbound_purchase_orders: InboundPurchaseOrder[];
   excluded_incompatible_unit_rows: string[];
   explanation: string;
+};
+
+export type MessageInput = {
+  message: string;
+  sample_email_id?: string | null;
 };
 
 export type MonthTotals = {
@@ -602,6 +691,15 @@ export type PlannedStage = {
   blocked_reason?: string | null;
 };
 
+export type PolicyRef = {
+  doc_id: string;
+  title: string;
+  heading?: string | null;
+  classification: string;
+  excerpt: string;
+  source_label: string;
+};
+
 export type ProductDetail = {
   sku: string;
   product_name: string;
@@ -747,6 +845,34 @@ export type PurchaseRequestDetail = {
   approval_steps: ApprovalStepOut[];
   purchase_order_id: string | null;
   restricted_fields: string[];
+};
+
+export type PurchaseRequestDraftOut = {
+  draft_id: string;
+  conversation_id: string;
+  status: "pending_confirmation" | "confirmed" | "cancelled" | "expired" | "stale";
+  created_at: string;
+  expires_at: string;
+  source_channel: "chat" | "email";
+  material: Ref;
+  vendor: Ref;
+  vendor_source?: string | null;
+  quantity: string;
+  unit: string;
+  priority: "Low" | "Normal" | "High" | "Urgent";
+  notes?: string | null;
+  unit_cost_aed?: string | null;
+  total_value_aed?: string | null;
+  availability?: MaterialAvailability | null;
+  approval_stages?: PlannedStage[];
+  would_be_blocked?: boolean;
+  warnings?: Issue[];
+  issues?: Issue[];
+  duplicate?: DuplicateMatch | null;
+  can_confirm?: boolean;
+  disclosures?: string[];
+  submitted_pr_id?: string | null;
+  submitted_status?: string | null;
 };
 
 export type PurchaseRequestInput = {
@@ -908,6 +1034,13 @@ export type ReceivingInfo = {
   destinations: ReceivingDestination[];
 };
 
+export type RecordRef = {
+  entity_type: string;
+  entity_id: string;
+  label: string;
+  href?: string | null;
+};
+
 export type Ref = {
   id: string;
   name: string;
@@ -975,6 +1108,33 @@ export type SalesStatusTotal = {
   value_aed: string;
 };
 
+export type SampleEmail = {
+  message_id: string;
+  from_address: string;
+  to_address: string;
+  received_at: string;
+  subject: string;
+  provenance: string;
+  source_label?: string;
+  body: string;
+};
+
+export type SampleEmailListOut = {
+  source_label?: string;
+  disclosure?: string;
+  emails: SampleEmailSummary[];
+};
+
+export type SampleEmailSummary = {
+  message_id: string;
+  from_address: string;
+  to_address: string;
+  received_at: string;
+  subject: string;
+  provenance: string;
+  source_label?: string;
+};
+
 export type SessionOut = {
   user: CurrentUserOut;
 };
@@ -994,6 +1154,27 @@ export type TaskList = {
   as_of: string;
   tasks: Task[];
   derivation: string;
+};
+
+export type ToolResultBlock = {
+  tool_name: string;
+  capability_group: "business_intelligence" | "procurement" | "operations";
+  title: string;
+  status: "ok" | "denied" | "error";
+  summary: string;
+  data: Record<string, unknown>;
+  record_refs?: RecordRef[];
+  disclosures?: string[];
+  integration_label?: string | null;
+};
+
+export type ToolSpecOut = {
+  name: string;
+  capability_group: "business_intelligence" | "procurement" | "operations";
+  description: string;
+  access_mode: string;
+  required_permissions: string[];
+  business_service: string;
 };
 
 export type UnitTotals = {

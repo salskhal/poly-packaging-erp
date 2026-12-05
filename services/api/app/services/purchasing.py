@@ -274,6 +274,9 @@ def submit(db: Session, ctx: AuthContext, data: PurchaseRequestInput, *, key: st
         db.flush()
         audit.record(db, action="purchase_request.created", outcome="success",
                      actor_employee_id=requester.employee_id, actor_type=ctx.actor_type,
+                     on_behalf_of_employee_id=(
+                         requester.employee_id if ctx.actor_type == "agent_tool" else None
+                     ),
                      entity_type="purchase_request", entity_id=pr.pr_id,
                      details={"material_id": pr.material_id, "vendor_id": pr.vendor_id,
                               "quantity": str(pr.quantity), "unit": pr.unit,

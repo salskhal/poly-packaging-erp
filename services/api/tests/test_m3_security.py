@@ -46,7 +46,13 @@ def test_role_by_write_endpoint_matrix(world, who, operation) -> None:
 
 
 def _paths():  # type: ignore[no-untyped-def]
-    concrete = [p for p, _ in WRITES.values()] + ["/api/notifications/1/read"]
+    concrete = [p for p, _ in WRITES.values()] + [
+        "/api/notifications/1/read",
+        "/api/assistant/conversations",
+        "/api/assistant/conversations/conv_00000000/messages",
+        "/api/assistant/conversations/conv_00000000/confirm",
+        "/api/assistant/conversations/conv_00000000/cancel",
+    ]
     assert len(concrete) == len(ALLOWED_MUTATIONS - {"/api/auth/login", "/api/auth/logout"})
     return concrete
 

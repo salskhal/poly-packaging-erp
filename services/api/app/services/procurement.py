@@ -18,7 +18,7 @@ from sqlalchemy import ColumnElement, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.permissions import Permission
+from app.core.permissions import Permission, permissions_for
 from app.models import (
     ApprovalStep,
     DepartmentApprover,
@@ -94,8 +94,20 @@ class _Lookups:
 
 # ---- purchase requests -------------------------------------------------------------------
 
+def _can_read_approver_scope(ctx: AuthContext) -> bool:
+    """Read-only PR visibility for assigned/department approvers.
+
+    An agent context strips ``approval:decide`` so it can never execute a decision,
+    but an approver asking the assistant for the status of a PR assigned to them
+    may still read it (``_actions`` still disables every write action for agents).
+    """
+    if ctx.has(Permission.APPROVAL_DECIDE):
+        return True
+    return ctx.actor_type == "agent_tool" and Permission.APPROVAL_DECIDE in permissions_for(ctx.role)
+
+
 def _approver_departments(db: Session, ctx: AuthContext) -> set[str]:
-    if not ctx.has(Permission.APPROVAL_DECIDE):
+    if not _can_read_approver_scope(ctx):
         return set()
     return set(db.scalars(select(DepartmentApprover.department_code)
                           .where(DepartmentApprover.approver_employee_id == ctx.employee_id)))
@@ -107,7 +119,7 @@ def pr_scope_clause(ctx: AuthContext) -> ColumnElement[bool] | None:
         return None
     me = ctx.employee_id
     conds: list[ColumnElement[bool]] = [PurchaseRequest.requester_id == me]
-    if ctx.has(Permission.APPROVAL_DECIDE):
+    if _can_read_approver_scope(ctx):
         conds.append(exists().where(ApprovalStep.pr_id == PurchaseRequest.pr_id,
                                     ApprovalStep.approver_id == me))
         requester_dept = (select(Employee.department_code)
@@ -124,7 +136,7 @@ def _access_basis(ctx: AuthContext, pr: PurchaseRequest, steps: list[ApprovalSte
     basis = []
     if pr.requester_id == ctx.employee_id:
         basis.append("owner")
-    if ctx.has(Permission.APPROVAL_DECIDE):
+    if _can_read_approver_scope(ctx):
         if any(s.approver_id == ctx.employee_id for s in steps):
             basis.append("assigned_approver")
         req = lk.emp.get(pr.requester_id)

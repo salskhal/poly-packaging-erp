@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from sqlalchemy.exc import OperationalError
 
-from app.api.routes import auth, business, health, workflow
+from app.api.routes import assistant, auth, business, health, workflow
 from app.core.config import get_settings
 from app.core.db import get_engine
 from app.core.db_guard import privilege_violations
@@ -48,6 +48,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(business.router)
     app.include_router(workflow.router)
+    app.include_router(assistant.router)
     return app
 
 

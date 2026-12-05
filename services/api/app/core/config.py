@@ -45,6 +45,15 @@ class Settings(BaseSettings):
 
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:8b"
+    ollama_timeout_seconds: float = Field(120.0, ge=1.0, le=600.0)
+    ollama_keep_alive: str = "30m"
+    ollama_num_ctx: int = Field(4096, ge=2048, le=32768)
+    ollama_num_predict: int = Field(384, ge=64, le=2048)
+
+    assistant_max_graph_steps: int = Field(12, ge=2, le=30)
+    assistant_max_tool_calls: int = Field(6, ge=1, le=20)
+    assistant_draft_ttl_minutes: int = Field(15, ge=1, le=240)
+    assistant_max_history_messages: int = Field(16, ge=4, le=60)
 
     # Departments whose staff may post goods receipts (decision L6).
     receiving_departments: str = "PROCUREMENT"

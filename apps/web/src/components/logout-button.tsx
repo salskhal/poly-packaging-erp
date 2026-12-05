@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { LogOut } from "lucide-react";
 import { apiPost } from "@/lib/client-api";
+import { Button } from "./ui/button";
 
 export function LogoutButton() {
   const [pending, setPending] = useState(false);
@@ -34,14 +36,16 @@ export function LogoutButton() {
           {error}
         </span>
       )}
-      <button
-      type="button"
-      onClick={onClick}
-      disabled={pending}
-      className="rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-background disabled:opacity-60"
-    >
-      {pending ? "Signing out…" : "Sign out"}
-      </button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={onClick}
+        disabled={pending}
+      >
+        <LogOut className="size-3.5" />
+        <span>{pending ? "Signing out…" : "Sign out"}</span>
+      </Button>
     </span>
   );
 }

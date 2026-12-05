@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { AssistantWorkspace } from "@/components/assistant-workspace";
-import { ApiErrorState, PageHeader, TableSkeleton } from "@/components/ui";
+import { ApiErrorState } from "@/components/ui";
 import type {
   AssistantStatusOut,
   DocumentListOut,
@@ -12,14 +12,22 @@ export const metadata = { title: "AI Assistant" };
 
 export default function AssistantPage() {
   return (
-    <div className="mx-auto max-w-7xl">
-      <PageHeader
-        title="AI Assistant"
-        description="Governed conversational assistant using LangGraph and local Ollama (qwen3:8b) over deterministic ERP services. Human confirmation is required for every purchase request; approvals stay strictly human-only."
-      />
-      <Suspense fallback={<TableSkeleton />}>
-        <AssistantContent />
-      </Suspense>
+    <Suspense fallback={<AssistantSkeleton />}>
+      <AssistantContent />
+    </Suspense>
+  );
+}
+
+function AssistantSkeleton() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading AI Assistant"
+      className="flex h-[calc(100dvh-3.5rem)] flex-col bg-background p-6"
+    >
+      <div className="h-12 w-full animate-pulse rounded-xl bg-border/60" />
+      <div className="mt-4 flex-1 animate-pulse rounded-xl bg-border/40" />
+      <div className="mt-4 h-24 w-full animate-pulse rounded-2xl bg-border/60" />
     </div>
   );
 }
@@ -39,7 +47,13 @@ async function AssistantContent() {
       : Promise.resolve(null),
   ]);
 
-  if (!statusRes.ok) return <ApiErrorState result={statusRes} />;
+  if (!statusRes.ok) {
+    return (
+      <div className="mx-auto max-w-3xl p-6">
+        <ApiErrorState result={statusRes} />
+      </div>
+    );
+  }
 
   return (
     <AssistantWorkspace

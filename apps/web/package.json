@@ -15,9 +15,21 @@
     "browser:assistant": "node scripts/browser-assistant.mjs"
   },
   "dependencies": {
+    "@radix-ui/react-collapsible": "^1.2.2",
+    "@radix-ui/react-dialog": "^1.3.2",
+    "@radix-ui/react-dropdown-menu": "^2.2.2",
+    "@radix-ui/react-scroll-area": "^1.4.1",
+    "@radix-ui/react-separator": "^1.2.1",
+    "@radix-ui/react-slot": "^1.5.1",
+    "@radix-ui/react-tabs": "^1.2.2",
+    "@radix-ui/react-tooltip": "^1.4.2",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.88.0",
     "next": "16.5.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

@@ -1,0 +1,9 @@
+{
+  "_provenance": "synthetic_supplement: fictional sample email for the prototype's simulated mailbox. Not a real message.",
+  "message_id": "SYN-MAIL-002",
+  "from": "ravi@polypack.example",
+  "to": "procurement@polypack.example",
+  "received_at": "2026-12-04T11:40:00+04:00",
+  "subject": "Adhesive needed for laminating run",
+  "body": "Hello,\n\nPlease request 2,000 kg of Adhesive Solventless from Gulf Paper & Board for next week's laminating run. Priority is high.\n\nRegards,\nRavi Menon"
+}

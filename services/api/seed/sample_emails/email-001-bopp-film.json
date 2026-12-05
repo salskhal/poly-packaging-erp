@@ -1,0 +1,9 @@
+{
+  "_provenance": "synthetic_supplement: fictional sample email for the prototype's simulated mailbox. Not a real message.",
+  "message_id": "SYN-MAIL-001",
+  "from": "ravi@polypack.example",
+  "to": "procurement@polypack.example",
+  "received_at": "2026-12-04T09:15:00+04:00",
+  "subject": "Request: BOPP film for the pouch line",
+  "body": "Hi team,\n\nWe are running low on BOPP Film 20 Micron for the printed pouch orders. Please raise a purchase request for 1,500 kg from PolyResin Trading FZE.\n\nThanks,\nRavi Menon\nProduction"
+}

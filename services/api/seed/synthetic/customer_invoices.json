@@ -1,0 +1,11 @@
+{
+  "_provenance": "synthetic_supplement: fictional receivables created for the prototype (decision D2). The workbook contains no invoice or payment data. Not Stallion data.",
+  "invoices": [
+    {"invoice_id": "INV-SYN-0001", "customer_id": "CUST001", "issue_date": "2026-10-05", "due_date": "2026-11-04", "amount_aed": "4620.00", "amount_paid_aed": "4620.00", "status": "Paid"},
+    {"invoice_id": "INV-SYN-0002", "customer_id": "CUST001", "issue_date": "2026-11-10", "due_date": "2026-12-10", "amount_aed": "5040.00", "amount_paid_aed": "0.00", "status": "Open"},
+    {"invoice_id": "INV-SYN-0003", "customer_id": "CUST002", "issue_date": "2026-10-01", "due_date": "2026-11-15", "amount_aed": "6120.00", "amount_paid_aed": "3000.00", "status": "Partially Paid"},
+    {"invoice_id": "INV-SYN-0004", "customer_id": "CUST004", "issue_date": "2026-09-20", "due_date": "2026-11-19", "amount_aed": "2280.00", "amount_paid_aed": "0.00", "status": "Open"},
+    {"invoice_id": "INV-SYN-0005", "customer_id": "CUST005", "issue_date": "2026-08-15", "due_date": "2026-09-14", "amount_aed": "3300.00", "amount_paid_aed": "0.00", "status": "Open"},
+    {"invoice_id": "INV-SYN-0006", "customer_id": "CUST005", "issue_date": "2026-09-12", "due_date": "2026-10-12", "amount_aed": "1650.00", "amount_paid_aed": "0.00", "status": "Open"}
+  ]
+}

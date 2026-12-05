@@ -1,0 +1,65 @@
+# ---- Original assessment materials (never commit; see README "Original workbook") ----
+/requirements/*
+!/requirements/README.md
+*.pdf
+*.xlsx
+*.xls
+*.xlsm
+
+# ---- Secrets and local environment ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# ---- Personal screenshots / captures ----
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+*.webp
+!apps/web/public/**/*.svg
+screenshots/
+!docs/diagrams/*.png
+!docs/diagrams/*.svg
+
+# ---- Local databases, model files, data volumes ----
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.gguf
+*.safetensors
+*.bin
+pgdata/
+.ollama/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# ---- Node / Next.js ----
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

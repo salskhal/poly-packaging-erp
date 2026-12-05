@@ -1,0 +1,73 @@
+"""Typed application configuration (environment variables / .env)."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+from zoneinfo import ZoneInfo
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+API_DIR = Path(__file__).resolve().parents[2]  # services/api (or /app in the container)
+# Repository root when running from a checkout; inside the container there is no
+# repository, so fall back to the API directory (paths there are absolute anyway).
+REPO_ROOT = API_DIR.parents[1] if (API_DIR.parent.name == "services") else API_DIR
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(REPO_ROOT / ".env", API_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_env: Literal["development", "test", "production"] = "development"
+    database_url: SecretStr = Field(..., description="Runtime (least-privilege) DB URL")
+    migration_database_url: SecretStr | None = Field(
+        None, description="Owner/migration DB URL (Alembic, importer, seed)"
+    )
+    test_database_url: SecretStr | None = None
+    test_migration_database_url: SecretStr | None = None
+    pp_app_user: str = "pp_app"
+
+    business_timezone: str = "Asia/Dubai"
+    allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+    session_cookie_name: str = "pp_session"
+    csrf_cookie_name: str = "pp_csrf"
+    session_cookie_secure: bool = True
+    session_absolute_ttl_minutes: int = Field(480, ge=5, le=24 * 60)
+    session_idle_timeout_minutes: int = Field(120, ge=5, le=24 * 60)
+    login_max_failed_attempts: int = Field(5, ge=1)
+    login_lockout_minutes: int = Field(15, ge=1)
+
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "qwen3:8b"
+
+    workbook_path: str = "requirements/Poly_Packaging_Sample_Dataset.xlsx"
+    demo_user_password: SecretStr | None = None
+
+    @field_validator("business_timezone")
+    @classmethod
+    def _valid_tz(cls, v: str) -> str:
+        ZoneInfo(v)
+        return v
+
+    @property
+    def tz(self) -> ZoneInfo:
+        return ZoneInfo(self.business_timezone)
+
+    @property
+    def allowed_origin_list(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
+
+    def resolved_workbook_path(self) -> Path:
+        p = Path(self.workbook_path)
+        return p if p.is_absolute() else REPO_ROOT / p
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]

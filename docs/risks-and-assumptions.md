@@ -1,0 +1,82 @@
+# Risks, Assumptions and Decisions
+
+## 1. Risk register
+
+| ID | Severity | Risk | Blocks M1? | Mitigation | Owner/when |
+|---|---|---|---|---|---|
+| R1 | **High** | Schedule: ~30 h of usable time for ~28 h of estimated work | No | Scope tiers + cut order (roadmap §3); internal target Mon 09:00 | Ongoing |
+| R2 | **High** | 8B local model unreliability (skips lookups, wrong comparisons, both observed) | No | Server-side ID resolution, computed flags, draft-token writes, small tool sets, eval suite | M4 |
+| R3 | **High** | TS01 and TS04 cannot be reproduced from a literal reading of BR05/BR06 (dataset I-1, I-2). TS05 is reproducible from statuses; only its date-based category depends on the clock (I-14) | No (decision needed by M2/M3) | Documented interpretations D1/D2; tests assert both the literal rule and the extension | M2–M3 |
+| R13 | Medium | Demo/test inputs collide with open source PRs under the BR06 extension (e.g. adhesive for EMP002 = PR-2026-004) | No | Distinct demo inputs (roadmap §3) | M4/M6 |
+| R4 | Medium | CPU-only latency (3–46 s per turn) hurts the demo | No | Pre-warm, `keep_alive`, progress indicator, concise prompts; optional `qwen3:4b` (D3); edit dead time out of the video | M4/M6 |
+| R5 | ~~Medium~~ Closed | Stale PATH in VS Code (docker/ollama not found; image pulls fail) | No | **Resolved 2026-12-05**: after the VS Code restart every tool resolved on PATH in the M1 preflight | Closed in M1 |
+| R6 | Low | Node 26 (Active LTS) + Next.js tooling incompatibility | No | Pin Next version | M1 |
+| R7 | Medium | Misrepresenting simulated integrations in the demo or docs | No | Disclosure table; wording rule; "SIMULATED" badges in the UI | M5/M6 |
+| R8 | Medium | Deadline basis unconfirmed (receipt vs other start) | No | Plan for the earliest plausible deadline | — |
+| R9 | Medium | Submitting assessment files/credentials publicly | No | `.gitignore` from M1; pre-push `git ls-files` audit; decision D4 | M1/M6 |
+| R10 | Low | LangGraph/langchain-ollama API drift | No | Pin versions; minimal surface (StateGraph, controlled tool executor, interrupt, InMemorySaver) | M4 |
+| R14 | **High** | Model skips lookups and passes names as IDs to write tools (benchmark M1 ❌❌) | No | Server-side ID resolution in `draft_purchase_request`; writes only via server-issued draft token; eval case retained | M4 |
+| R15 | **High** | Model mis-compares numbers / derives wrong status ("850 is above 3000", benchmark G1) | No | Tools return computed flags and categories; UI renders trusted tool output directly for structured facts; deterministic results are authoritative | M4 |
+| R16 | Medium | Prompt injection and instruction-following are only partially controllable by prompts (4/4 resisted in a small benchmark is not a guarantee) | No | No approval tool; RBAC inside every tool; untrusted-content delimiting; HITL confirmation; re-validation on submit. Never claim prompts alone prevent injection | M4/M5 |
+| R17 | Medium | Benchmark covers 13 cases × 2 runs on mocked data: it shows feasibility, not production reliability | No | Extend the eval suite against the real tools and test DB in M4; report actual pass rates | M4 |
+| R18 | Low | Next.js 16.5 with Cache Components is newer than most reference material | No | Followed the bundled version docs; pinned exact versions; lint, typecheck, build and an HTTP login smoke test pass (M1) | M1+ |
+| R19 | Medium | Validation residuals deferred past M1: per-page authorisation, grants for new tables, open-duplicate index blocking indefinitely, imported in-flight approvals, ADMIN read scope, PR/PO numbering at year end | No | Decided in §4 (D5–D10). Per-page authorisation and ADMIN read scope addressed in M2; the rest are M3 | M2–M3 |
+| R20 | Medium | A recorded hold release (`hold_review_decision = 'Released'`) suppresses every BR07 hold reason, including a hold applied after the review: M2 has no way to write a review, so this is latent until M3 (found by the M2 independent validation) | No | M3 review API must bind a release to the hold state it reviewed (customer/order/product status and review time) and treat a later hold as un-reviewed. The hold predicate is already shared (`sales.hold_reasons`) by the attention report and monthly sales, so the fix is in one place | M3 |
+| R11 | Low | Docker Desktop / WSL instability on laptop sleep | No | Compose healthchecks (`docker compose ps`); DB volume persists | — |
+| R12 | Low | Time-dependent results (SO-203 overdue from 12-06; "this month") | No | Injectable clock; tests pin the date; the demo explains it | M2 |
+
+**Critical risks:** none. **M1 status (2026-12-05):** R5 closed and D1–D4 approved; nothing blocks M2. **M2 status (2026-12-05):** R12 mitigated (pinned and advanced clock tests); R20 added for M3.
+
+## 2. Assumptions
+
+| ID | Assumption | Basis |
+|---|---|---|
+| A1 | Deadline = Mon 2026-12-07 12:08 WAT (internal submission-ready target 09:00 WAT); not separately confirmed | 72 h from the reported receipt time |
+| A2 | Business time zone Asia/Dubai | AED currency, UAE entities |
+| A3 | Purchase request = one material line (as in the source) | Purchase_Requests sheet structure; D365 header/line noted as a production evolution |
+| A4 | Approvals are sequential: Manager → Finance → Senior | PR-2026-004 status + Approval_Log |
+| A5 | Dept-manager fallback = Procurement manager | PR-2026-003 precedent (dataset I-3) |
+| A6 | Inventory snapshot of 2026-12-02 already includes historic receipts | `Last_Updated`, PO-103 date |
+| A7 | PO-2026-102 `Open` means 0 received; PO-103 `Received` means fully received | Status semantics |
+| A8 | Synthetic AR, documents, emails and user credentials are acceptable if labelled | Read_Me ("candidate may import and build…"; "document the assumption") |
+| A9 | Admins administer but neither raise nor approve purchases | Proposed separation of duties |
+| A10 | The university Microsoft environment is not usable for development | Reported findings |
+
+## 3. Decisions (approved 2026-12-05 in the M0 review)
+
+| ID | Approved decision | Clarifications recorded |
+|---|---|---|
+| D1 | `Raw_Materials.Reorder_Level` is the primary material-level BR05 threshold; `Inventory.Reorder_Level` is kept as the warehouse-level minimum | Four computed classifications: sufficient · below reorder, uncovered · below reorder, covered by known inbound PO quantity · below reorder, inbound quantity unconfirmed. Expected on the supplied data: below reorder = RM001, RM002, RM003, RM004, RM006; uncovered = RM002, RM004, RM006; RM003 covered; RM001 inbound unconfirmed (PO-2026-101 remaining quantity unknown). Results must be computed, never hardcoded. **Approved prototype assumption, not a confirmed Stallion rule.** Original workbook values preserved |
+| D2 | Synthetic supplements approved (invoices/receivables, policy documents, sample emails, supporting tasks where necessary, demo accounts linked to source employees), all identifiable by `record_source` and documentation | BR06 extension approved (24 h window **or** matching request still open), documented as a prototype extension. Procurement-manager fallback for departments without a designated manager, stored as explicit configuration (`department_approvers`). No senior approver invented; > AED 100,000 must reach a safe blocked state, and a full three-stage approval must be proven with an isolated test fixture. Administrator restrictions and separation of duties approved |
+| D3 | Keep the installed `qwen3:8b`; no further model downloads | Investigate `qwen3:4b` only if integrated performance or reliability measurements justify it; zero-cost runtime |
+| D4 | Exclude assessment PDF/workbook, personal screenshots, secrets, local databases and model files from Git | Importer, migrations, synthetic data and fixtures are committed; README explains where to place the workbook; repository private; no remote push authorised |
+
+### Original M0 decision summary (for reference)
+
+| ID | Decision | Recommended |
+|---|---|---|
+| D1 | Low-stock threshold source (TS01) | Material-master reorder level + inbound-PO cover breakdown |
+| D2 | Synthetic supplements (AR invoices, policy docs, sample emails, demo credentials) + duplicate-rule extension + dept-manager fallback | Approve, all labelled |
+| D3 | LLM model | Keep `qwen3:8b`; optionally approve a `qwen3:4b` download (~2.5 GB) for comparison |
+| D4 | Assessment files in the public repo | Exclude; README instructs placing the workbook in `requirements/` |
+
+## 4. Decisions approved in the M1 review (2026-12-05)
+
+| ID | Decision | Milestone | How it is applied |
+|---|---|---|---|
+| D5 | **Administrator scope.** Administrators administer the application and may inspect necessary operational records. They must not approve financial transactions, create purchase requests where the role design prohibits it, perform financial hold reviews, access unrestricted finance-wide receivables, or escalate their own privileges. Operational read and audit access follows explicit least-privilege policies. Where operational records carry financial information, field-level filtering applies, and restricted information must not leak through summaries, exports, audit metadata or related entities | M2 (read side), M3 (writes) | M2: ADMIN has no `finance:read` and no `commercial:read`; order, cost and value fields are returned as `null` and listed in `restricted_fields`; reports that are values (monthly sales, receivables) are denied outright. See [m2-implementation-report.md](m2-implementation-report.md) §4 |
+| D6 | **Imported in-flight approvals.** An imported request may progress only after its imported approval history, the required stages and the current eligibility of the assigned approver have been validated. Previous decisions are not replayed; missing or inconsistent stages are not bypassed | M3 | M2 only displays imported steps and marks them as "eligibility checked at decision time" |
+| D7 | **Duplicate requests (approved BR06 extension).** Identical requests stay blocked while the original request is open. Once the original reaches a terminal state, the literal 24-hour rule applies | M3 | The M1 partial unique index already blocks open duplicates |
+| D8 | **PR and PO numbering.** The year component comes from the application business clock; the numeric component from globally increasing database sequences. Collisions are prevented. No yearly sequence reset infrastructure in the prototype; the limitation is documented and year-boundary behaviour is tested | M3 | — |
+| D9 | **Historical PO-2026-101.** Its unknown historical received quantity is preserved. No outstanding quantity is inferred. Additional receipt posting is blocked until an authorised reconciliation establishes the correct historical quantity | M2 (read side), M3 (receipt block) | M2: outstanding quantity is `null` with `outstanding_known = false`; RM001 is classified "inbound coverage unconfirmed", never "covered" |
+| D10 | **Operational tasks** are derived from existing business records. No task table unless a demonstrated requirement makes one necessary | M2 | `GET /api/reports/tasks` derives role-scoped tasks from approval steps, inventory, purchase orders, sales orders, production orders and (Finance only) invoices |
+
+### Least-privilege choices made in M2 where no decision existed
+
+| ID | Choice | Reason |
+|---|---|---|
+| L1 | Commercial values (order prices and totals, PO and PR values, material unit costs, monthly sales) need the new `commercial:read` permission: EMPLOYEE, MANAGER, FINANCE and SENIOR_APPROVER have it; ADMIN does not | D5 field-level filtering. Business roles use these values in their daily work (the M1 map already gave them `po:read`/`sales:read`). Department-scoped visibility is a production evolution |
+| L2 | A purchase request outside the caller's scope returns **404**, not 403, and the denial is audited | Does not confirm that a request exists to someone who may not see it |
+| L3 | Manager PR scope = own requests + requests with a step assigned to them + requests from departments they are the configured department approver for (including documented fallback rows). FINANCE and ADMIN keep `pr:read_all` (ADMIN without values) | Matches the approval routing configuration; D5 allows ADMIN to inspect operational records |
+| L4 | Employee directory (`employee:read`, all roles) shows identity, department, role and status only. Account fields (`has_account`, `account_active`) need `admin:users`. Password hashes, session data, CSRF digests, lockout counters and login timestamps are never returned | Section 7 of the M2 brief |
+| L5 | Reports omit sections the caller may not see rather than returning zero | A zero would be a misleading (and inferable) value |

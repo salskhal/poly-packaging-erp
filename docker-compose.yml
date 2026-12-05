@@ -1,0 +1,75 @@
+# Poly Packaging ERP prototype.
+#   Database only (native Windows API/web dev):  docker compose up -d db
+#   Full stack (reproducibility / demo):          docker compose --profile app up -d --build
+# Ollama is NOT part of this stack: it runs on the Windows host (127.0.0.1:11434)
+# and containers reach it through host.docker.internal.
+name: poly-erp
+
+services:
+  db:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set in .env}
+      POSTGRES_DB: postgres
+      PP_OWNER_USER: ${PP_OWNER_USER:?}
+      PP_OWNER_PASSWORD: ${PP_OWNER_PASSWORD:?}
+      PP_APP_USER: ${PP_APP_USER:?}
+      PP_APP_PASSWORD: ${PP_APP_PASSWORD:?}
+      PP_DB_NAME: ${PP_DB_NAME:?}
+      PP_TEST_DB_NAME: ${PP_TEST_DB_NAME:?}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${PP_DB_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$PP_DB_NAME\" -h 127.0.0.1 && psql -U \"$$POSTGRES_USER\" -d \"$$PP_DB_NAME\" -h 127.0.0.1 -tAc 'select 1' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  api:
+    profiles: ["app"]
+    build:
+      context: ./services/api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      PP_APP_USER: ${PP_APP_USER:?}
+      DATABASE_URL: postgresql+psycopg://${PP_APP_USER}:${PP_APP_PASSWORD}@db:5432/${PP_DB_NAME}
+      MIGRATION_DATABASE_URL: postgresql+psycopg://${PP_OWNER_USER}:${PP_OWNER_PASSWORD}@db:5432/${PP_DB_NAME}
+      BUSINESS_TIMEZONE: ${BUSINESS_TIMEZONE:-Asia/Dubai}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+      WORKBOOK_PATH: /data/requirements/Poly_Packaging_Sample_Dataset.xlsx
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./requirements:/data/requirements:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  web:
+    profiles: ["app"]
+    build:
+      context: ./apps/web
+      args:
+        API_INTERNAL_URL: http://api:8000
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  pgdata:

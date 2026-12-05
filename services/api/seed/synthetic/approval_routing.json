@@ -1,0 +1,22 @@
+{
+  "_provenance": "synthetic_supplement: approved prototype configuration (decision D2). Not Stallion data.",
+  "department_approvers": [
+    {"department": "Procurement", "approver_employee_id": "EMP003",
+     "record_source": "derived_from_source",
+     "basis": "Source: EMP003 is the Procurement 'Department Manager' in the workbook Employees sheet."},
+    {"department": "Production", "approver_employee_id": "EMP003",
+     "record_source": "synthetic_supplement",
+     "basis": "Prototype assumption: no Production department manager exists; fallback to the Procurement manager per the PR-2026-003 precedent (Production requester routed to EMP003)."},
+    {"department": "Sales", "approver_employee_id": "EMP003",
+     "record_source": "synthetic_supplement",
+     "basis": "Prototype assumption: no Sales department manager exists; fallback to the Procurement manager (PR-2026-003 precedent)."},
+    {"department": "IT", "approver_employee_id": "EMP003",
+     "record_source": "synthetic_supplement",
+     "basis": "Prototype assumption: no IT department manager exists; fallback to the Procurement manager (PR-2026-003 precedent)."},
+    {"department": "Finance", "approver_employee_id": "EMP003",
+     "record_source": "synthetic_supplement",
+     "basis": "Prototype assumption: the Finance Manager is a finance-stage approver, not a 'Department Manager'; fallback to the Procurement manager (PR-2026-003 precedent)."}
+  ],
+  "senior_approver": null,
+  "_senior_approver_note": "Deliberately not configured: the workbook names no senior approver. Requests above AED 100,000 enter a safe blocked state (BR03). Test fixtures configure one in an isolated test database only."
+}

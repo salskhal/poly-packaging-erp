@@ -1,0 +1,9 @@
+{
+  "_provenance": "synthetic_supplement: fictional sample email for the prototype's simulated mailbox. Not a real message.",
+  "message_id": "SYN-MAIL-003",
+  "from": "meera@polypack.example",
+  "to": "procurement@polypack.example",
+  "received_at": "2026-12-04T13:05:00+04:00",
+  "subject": "White masterbatch",
+  "body": "Hi,\n\nCan we order 800 kg of White Masterbatch from Eastern Additives Co. as usual?\n\nMeera Das\nSales"
+}

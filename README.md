@@ -4,7 +4,8 @@ A PostgreSQL-backed ERP prototype for Poly Packaging (the fallback the assessmen
 Dynamics 365 environment is available), with a FastAPI backend, a Next.js portal, and a governed
 local-LLM assistant (LangGraph + Ollama `qwen3:8b`).
 
-> **Status: M5 (integration and hardening).** On top of the schema, importer, authentication
+> **Status: M5 complete; M5.5 owner personal acceptance passed (GO for M6 submission preparation;
+> see [docs/m55-owner-acceptance-report.md](docs/m55-owner-acceptance-report.md)).** M5 (integration and hardening): On top of the schema, importer, authentication
 > (M1), role-scoped reads and reports (M2), transactional procurement/approval/receipt/hold
 > workflows (M3) and the governed **AI Assistant** (`/assistant`, M4: LangGraph `StateGraph`,
 > `InMemorySaver`, `interrupt()`, local Ollama `qwen3:8b`, 18 role-filtered typed tools in three

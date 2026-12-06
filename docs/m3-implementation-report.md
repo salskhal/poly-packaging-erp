@@ -1,6 +1,6 @@
 # M3 Implementation Report — Transactional Business Workflows
 
-**Date:** 2026-12-05 · **Baseline:** commit `fcede60` (M0–M2).
+**Date:** 2026-12-05 · **Baseline:** commit `82cec42` (M0–M2).
 **Not in M3 (by instruction):** LangGraph, any model inference, the AI assistant, live Microsoft
 services, external messages. None of these exist in the code.
 

@@ -1,6 +1,6 @@
 # M5.5 — Personal Acceptance Closeout
 
-**Baseline:** `ad5d59f` (working tree clean at start). **Environment:** isolated rehearsal instance
+**Baseline:** `54f7593` (working tree clean at start). **Environment:** isolated rehearsal instance
 (database `poly_erp_test`, API 8001, web 3001). **Date:** 2026-12-06.
 
 ## Verdict: **GO for M6**
@@ -14,7 +14,7 @@ no submission-blocking defect.
 | Source | What it covers |
 |---|---|
 | **Self-reported** | My own personal acceptance run, described below. Not every step has screenshot evidence, and none is claimed. |
-| **Independent, automated** | The TS01–TS08 suite recorded in the M5 report (commit `ad5d59f`). It was **not re-run** for M5.5. |
+| **Independent, automated** | The TS01–TS08 suite recorded in the M5 report (commit `54f7593`). It was **not re-run** for M5.5. |
 | **Read-only DB/log check (M5.5)** | The rehearsal audit trail and records, queried for this report (below). |
 
 ## My acceptance results (self-reported; all passed)

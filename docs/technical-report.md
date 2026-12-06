@@ -4,7 +4,7 @@
 Software Engineer
 
 **Assessment:** Technical Assessment: Dynamics 365 & Agentic AI Engineer (72 hours, zero cost)  
-**Source:** the repository this report ships with (implementation frozen at commit `765da91`; later commits change documentation only).  
+**Source:** the repository this report ships with (implementation frozen at commit `f12cb97`; later commits change documentation only).  
 **Companion documents:** [requirements coverage](requirements-coverage.md) · [diagrams](diagrams/README.md) · [verification](#12-verification-evidence) · [submission guide](submission-guide.md)
 
 ---

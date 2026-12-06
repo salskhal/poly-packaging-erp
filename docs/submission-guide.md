@@ -40,8 +40,10 @@ it (README, notice at the top). The assessors already hold the workbook; the REA
 
 ## 4. Fresh-clone rehearsal
 
-Performed in a separate directory from a local clone of the repository at commit `2e9ff43` (a documentation-only
-commit; the implementation is unchanged since `765da91`), following the README Docker path, with isolated names so the existing databases (`poly_erp`,
+Commit hashes in the documentation refer to the final history, which was rewritten once for metadata only (commit trailers and author email); every commit's file tree is identical to the one I tested.
+
+Performed in a separate directory from a local clone of the repository at commit `7e4eee6` (a documentation-only
+commit; the implementation is unchanged since `f12cb97`), following the README Docker path, with isolated names so the existing databases (`poly_erp`,
 `poly_erp_test`, `shots_erp`) were not touched.
 
 | Step | Result |

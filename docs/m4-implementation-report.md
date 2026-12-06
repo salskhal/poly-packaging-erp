@@ -1,7 +1,7 @@
 # Milestone 4 — Implementation Report (Agentic AI Assistant)
 
 **Date:** 2026-12-05  
-**Baseline:** M3 checkpoint `b882989` (original baseline `fcede60`)  
+**Baseline:** M3 checkpoint `f90b315` (original baseline `82cec42`)  
 **Governing principle:** *AI interprets and proposes. Deterministic services validate and execute. Authorised humans approve.*
 
 ---

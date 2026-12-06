@@ -1,7 +1,7 @@
 # Milestone 5 — Implementation Report (Integration and Hardening)
 
 **Date:** 2026-12-06 (WAT)  
-**Baseline:** M4.1 frontend checkpoint `43d1e34` (M4 `5a0418d`, M3 `b882989`, M0–M2 `fcede60`)  
+**Baseline:** M4.1 frontend checkpoint `e0f2c2c` (M4 `187bfab`, M3 `f90b315`, M0–M2 `82cec42`)  
 **Scope source:** roadmap §M5 and the M5 baseline/UI-preservation addendum. The separate full M5
 brief referenced by the addendum was not available in the repository or the session; work followed
 the addendum's eleven priorities and the roadmap's M5 section.
@@ -24,7 +24,7 @@ frontend changes are four targeted lines of behaviour, not design.
 
 No Critical findings. No M4.1 regression in authentication, server-side authorisation, role-aware
 navigation, data exposure, conversation state, confirm/cancel, CSRF, idempotency, error or loading
-states (own review plus independent review of `5a0418d..43d1e34`).
+states (own review plus independent review of `187bfab..e0f2c2c`).
 
 ## 2. Changes
 

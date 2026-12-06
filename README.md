@@ -8,6 +8,12 @@ anything. Built for the *Dynamics 365 & Agentic AI Engineer* assessment under a 
 > explicitly allows, the ERP is implemented in **PostgreSQL + FastAPI**. Integration status is stated
 > plainly in [Microsoft integration status](#microsoft-integration-status): nothing Microsoft is live.
 
+> **The full application cannot be run from this repository alone.** The database is initialised from the
+> assessment's sample workbook (`Poly_Packaging_Sample_Dataset.xlsx`), which is confidential assessment material and is
+> **deliberately not published** (it is git-ignored and was never committed). Without it the importer refuses to run, so
+> there is no data to start with. A visitor can read the source, documentation and diagrams, but can only run the
+> application with that workbook. The assessors receive a complete source package separately.
+
 | Reviewer shortcuts | |
 |---|---|
 | Technical report (start here) | [docs/technical-report.md](docs/technical-report.md) ([PDF](docs/technical-report.pdf)) |
@@ -70,8 +76,9 @@ More: [agent governance (C)](docs/diagrams/c-agent-governance.svg) ·
 - **Ollama** with the model installed: `ollama pull qwen3:8b` (about 5 GB). The assistant needs it; the
   rest of the ERP works without it. A multi-core CPU and 16 GB RAM are advisable, as responses can take
   seconds to about two minutes.
-- The two **original assessment files**, which are deliberately not in Git: put
-  `Poly_Packaging_Sample_Dataset.xlsx` in `requirements/` (the importer reads it). See
+- The **original assessment workbook**, which is deliberately not in Git and not published: you need your own authorised
+  copy of `Poly_Packaging_Sample_Dataset.xlsx`. Put it in `requirements/` (the importer reads it). **Without it the
+  application cannot be initialised.** See
   [requirements/README.md](requirements/README.md). Verify with `.\scripts\verify-source-files.ps1`
   (it expects the assessors' original files and also checks the brief PDF if present).
 
@@ -182,7 +189,7 @@ refuses an identical request within 24 hours; to rehearse safely see *Isolated r
 
 Recorded results (M5/M5.5; the commands below reproduce them): 678 backend tests, 27/27 live local-model
 evaluations (11/11 security-critical), browser checks 34/34, 52/52 and 12/12, TS01–TS08, and an
-owner-operated acceptance run. Details and their provenance: [technical report §12](docs/technical-report.md#12-verification-evidence).
+my own end-to-end acceptance run (self-reported). Details and their provenance: [technical report §12](docs/technical-report.md#12-verification-evidence).
 
 > **The backend suite uses and wipes the `poly_erp_test` database.** It refuses any other database. Do not
 > run it while you are keeping a rehearsal in `poly_erp_test`.
@@ -266,7 +273,7 @@ Use it only if you deliberately want to start from nothing (then run step 3 of t
 ## 16. Known limitations
 
 - **Latency:** CPU inference takes seconds to about two minutes per assistant turn.
-- **Intermittent errors:** two proxy "socket hang up" errors were seen in owner testing; retries succeeded and the
+- **Intermittent errors:** two proxy "socket hang up" errors were seen in my own acceptance testing; retries succeeded and the
   cause is undetermined (API console output was not saved).
 - **Draft lifetime:** purchase drafts expire after 15 minutes by design.
 - **Conversation state** is held in API memory: it is lost on API restart and cannot be shared across replicas;
@@ -278,7 +285,7 @@ Use it only if you deliberately want to start from nothing (then run step 3 of t
 - No senior approver exists, so requests above AED 100,000 enter a visible blocked state.
 
 Full list: [technical report §13](docs/technical-report.md#13-known-limitations-and-production-considerations) and
-the [M5.5 report](docs/m55-owner-acceptance-report.md).
+the [M5.5 report](docs/m55-acceptance-report.md).
 
 ## 17. Key assumptions
 
@@ -295,7 +302,7 @@ request · departments without a manager route to the Procurement manager · adm
 | [microsoft-feasibility.md](docs/microsoft-feasibility.md) | Environment findings and production integration design |
 | [architecture-proposal.md](docs/architecture-proposal.md) · [dataset-analysis.md](docs/dataset-analysis.md) | Design and source-data analysis |
 | [agent-tools.md](docs/agent-tools.md) · [agent-evaluation.md](docs/agent-evaluation.md) | Tool catalogue and live-model evaluation |
-| [m1](docs/m1-implementation-report.md) … [m5](docs/m5-implementation-report.md) reports · [m55 acceptance](docs/m55-owner-acceptance-report.md) | Milestone history and evidence |
+| [m1](docs/m1-implementation-report.md) … [m5](docs/m5-implementation-report.md) reports · [m55 acceptance](docs/m55-acceptance-report.md) | Milestone history and evidence |
 | [user-acceptance-checklist.md](docs/user-acceptance-checklist.md) | Personal acceptance checklist |
 | [risks-and-assumptions.md](docs/risks-and-assumptions.md) · [learning-and-defence-guide.md](docs/learning-and-defence-guide.md) | Risks; technical-review preparation |
 | [submission-guide.md](docs/submission-guide.md) · [demo-recording-plan.md](docs/demo-recording-plan.md) | Submission and recording |

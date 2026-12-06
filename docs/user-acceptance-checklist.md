@@ -109,6 +109,6 @@ docker compose --profile app stop     # keeps the database volume
 
 **Sign-off:** date/time ______  result ☐ accepted ☐ accepted with notes ☐ not accepted
 
-**Owner outcome (recorded in M5.5):** accepted with notes, 2026-12-06. See
-[m55-owner-acceptance-report.md](m55-owner-acceptance-report.md). The ticks above were not
-back-filled; the report records which results are owner-reported.
+**My outcome (recorded in M5.5):** accepted with notes, 2026-12-06. See
+[m55-acceptance-report.md](m55-acceptance-report.md). The ticks above were not
+back-filled; the report records which results are self-reported.

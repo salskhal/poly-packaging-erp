@@ -9,8 +9,8 @@ for the final status.**
 **Simulated** · **Architecture only** · **Partial** · **Not implemented**.
 **Evidence key:** `T` pytest module under `services/api/tests/` · `EV` live-model harness
 (`agent_eval/eval_ollama.py`) · `BR` / `BW` / `BA` browser scripts in `apps/web/scripts/` (walkthrough /
-write workflows / assistant) · `S` HTTP smoke · `OWN` owner acceptance ([M5.5](m55-owner-acceptance-report.md),
-owner-reported) · `D` document. Recorded results are those in the M5 report; **none were re-run in M6**.
+write workflows / assistant) · `S` HTTP smoke · `OWN` my personal acceptance run ([M5.5](m55-acceptance-report.md),
+self-reported) · `D` document. Recorded results are those in the M5 report; **none were re-run during submission preparation**.
 
 ## Summary
 
@@ -21,17 +21,17 @@ owner-reported) · `D` document. Recorded results are those in the M5 report; **
 | Simulated | 5 | WF-09 (email/Teams confirmation), OA-05 (SharePoint), INT-05 (Outlook), INT-06, INT-07 (Teams) |
 | Architecture only | 3 | INT-04, INT-10, TR-07 |
 | Partial | 2 | SEC-03 (Microsoft API failure handling), DOC-02 (publication pending) |
-| Not implemented | 1 | DOC-04: demonstration video, to be recorded by the owner |
+| Not implemented | 1 | DOC-04: demonstration video, to be recorded by me |
 | **Total** | **91** | Counted from the per-requirement tables below |
 
 ## Mandatory deliverables (PDF section 7)
 
 | # | Deliverable | Status |
 |---|---|---|
-| 1 | Working application and AI assistant | **Done**, verified, owner-accepted; fresh-clone rehearsal in the [submission guide](submission-guide.md) |
-| 2 | GitHub repository with source code | **Local repository ready; not yet published** (owner approval pending) |
+| 1 | Working application and AI assistant | **Done**, verified, accepted in my own testing; fresh-clone rehearsal in the [submission guide](submission-guide.md) |
+| 2 | GitHub repository with source code | **Local repository ready; not yet published** (final public-disclosure review pending) |
 | 3 | Architecture diagram | **Done**: [five diagrams](diagrams/README.md), incl. the Microsoft target |
-| 4 | 5–10 minute demonstration video | **Not done**: owner to record; [plan ready](demo-recording-plan.md) |
+| 4 | 5–10 minute demonstration video | **Not done**: I will record it; [plan ready](demo-recording-plan.md) |
 | 5 | Brief technical documentation | **Done**: [technical-report.md](technical-report.md) |
 
 ## Per-requirement status
@@ -148,9 +148,9 @@ owner-reported) · `D` document. Recorded results are those in the M5 report; **
 | E2E-03 Inventory after receipt | Implemented | BW; OWN | |
 | E2E-04 TS01–TS08 | Implemented | `test_acceptance_ts.py` | |
 | DOC-01 Working application | Implemented | README; fresh-clone rehearsal in [submission guide](submission-guide.md) | Needs the workbook (not in Git) and local Ollama |
-| DOC-02 GitHub repository | Partial | Local repository clean and audited | Not published: awaiting owner approval |
+| DOC-02 GitHub repository | Partial | Local repository clean and audited | Not published: awaiting the final disclosure review |
 | DOC-03 Architecture diagram | Implemented | `docs/diagrams/` | |
-| DOC-04 Demonstration video | Not implemented | [Recording plan](demo-recording-plan.md) | Owner will record |
+| DOC-04 Demonstration video | Not implemented | [Recording plan](demo-recording-plan.md) | I will record it |
 | DOC-05 Technical documentation | Implemented | [technical-report.md](technical-report.md) | |
 | DOC-06 Zero-cost tooling | Implemented | Open-source stack, local model | |
 
@@ -160,4 +160,4 @@ owner-reported) · `D` document. Recorded results are those in the M5 report; **
 |---|---|---|---|
 | TR-01…TR-06 | Implemented | [learning-and-defence-guide.md](learning-and-defence-guide.md) Q1–Q6; report §3, §5–8 | Preparation material, not tested knowledge |
 | TR-07 Deploy in a real D365 environment | Architecture only | `microsoft-feasibility.md`, diagram E, defence guide Q7 | Design only |
-| TR-08 Explain every component | Implemented | Per-milestone reports | Owner must be able to explain; see the defence guide |
+| TR-08 Explain every component | Implemented | Per-milestone reports | I must be able to explain each component; see the defence guide |

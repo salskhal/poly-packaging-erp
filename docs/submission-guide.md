@@ -1,43 +1,47 @@
 # Submission Guide
 
-Status as of 2026-12-07 (WAT, early hours). **Nothing has been pushed or published.** Placeholders in
-`⟦double brackets⟧` must be replaced by the owner; no URL below has been created.
+Status: 2026-12-07 (WAT, early hours). Placeholders in `⟦double brackets⟧` are filled in by me before sending; no URL below
+exists yet and none has been invented.
 
-## 1. Deliverables (assessment section 7)
+## 1. Deliverables and delivery method
 
-| # | Deliverable | Location | Status |
+| # | Deliverable | Where | Status |
 |---|---|---|---|
-| 1 | Working application and AI assistant | README → [Quick start](../README.md#8-quick-start-docker-compose) | Ready; fresh-clone rehearsal passed (section 4) |
-| 2 | GitHub repository | ⟦https://github.com/salskhal/poly-packaging-erp⟧ (proposed, **not created**) | Local repository ready; needs owner approval (section 6) |
-| 3 | Architecture diagram | [docs/diagrams/](diagrams/README.md) (A–E, Mermaid + SVG + PNG) | Done |
-| 4 | Demonstration video (5–10 min) | ⟦video link⟧ | **Owner to record**: [plan](demo-recording-plan.md) |
-| 5 | Brief technical documentation | [technical-report.md](technical-report.md) / [PDF](technical-report.pdf) | Done |
+| 1 | Working application and AI assistant | Source ZIP (below) and README → [Quick start](../README.md#8-quick-start-docker-compose) | Ready; fresh-clone rehearsal passed (section 4) |
+| 2 | Source repository | ⟦GitHub link⟧: public repository `salskhal/poly-packaging-erp`, **only after a final disclosure review** | Not yet published |
+| 3 | Source package | `Khalid_Salman-Yusuf_ERP_Agentic_AI_Assessment.zip`, sent directly to the assessors in the assessment WhatsApp group | Built (section 5) |
+| 4 | Architecture diagrams | [docs/diagrams/](diagrams/README.md) (A–E: Mermaid source, SVG, PNG); also in the report PDF | Done |
+| 5 | Technical report | [technical-report.md](technical-report.md) and [technical-report.pdf](technical-report.pdf) | Done |
+| 6 | Demonstration video (5–10 min) | ⟦Google Drive link⟧ | I am recording it: [plan](demo-recording-plan.md) |
+| 7 | Portfolio article | ⟦article link⟧ | Optional; not part of the submission |
 
 Supporting: [requirements coverage (91 rows)](requirements-coverage.md) · [verification evidence](technical-report.md#12-verification-evidence) ·
-[known limitations](technical-report.md#13-known-limitations-and-production-considerations) · [M5.5 acceptance report](m55-owner-acceptance-report.md).
+[known limitations](technical-report.md#13-known-limitations-and-production-considerations) · [M5.5 acceptance report](m55-acceptance-report.md).
+
+**The supplied workbook is not part of the public repository or of this guide's links.** The application cannot be initialised without
+it (README, notice at the top). The assessors already hold the workbook; the README tells them to place it in `requirements/`.
 
 ## 2. Text for the submission message (edit freely)
 
-> Repository: ⟦GitHub link⟧ (private; reviewer access arranged as described below)
-> Demonstration video (⟦duration⟧): ⟦video link⟧
-> Technical report: `docs/technical-report.md` (PDF alongside). Architecture diagrams: `docs/diagrams/`.
-> Setup: README "Quick start" (Docker Compose with `--profile app`; needs Ollama with `qwen3:8b` and the assessment workbook in `requirements/`).
-> Dynamics 365 was not available in my tenant, so I used the brief's PostgreSQL fallback; Outlook, SharePoint and Teams are simulated, and Dynamics/Dataverse/Graph/Entra are architecture only. Every status is stated in the README and report. Known limitations are in report section 13.
+> Source package: attached ZIP (`Khalid_Salman-Yusuf_ERP_Agentic_AI_Assessment.zip`). Technical report: `docs/technical-report.pdf` (also attached).
+> Demonstration video (⟦duration⟧): ⟦Google Drive link⟧. Repository: ⟦GitHub link, if published⟧.
+> Setup: README "Quick start" (Docker Compose with `--profile app`; needs Ollama with `qwen3:8b` and the assessment workbook placed in `requirements/`).
+> Dynamics 365 was not available to me (I could sign in and inspect the environment but could not provision it), so I used the brief's PostgreSQL fallback. Outlook, SharePoint and Teams are simulated; Dynamics 365, Dataverse, Graph and Entra ID are proposed architecture only. Every status and the known limitations are in the README and the report (section 13).
 
 ## 3. Verification evidence (what exists and where it comes from)
 
 | Class | Evidence |
 |---|---|
-| Recorded automated results (M5) | 678 backend tests; 27/27 live-model evaluations (11/11 security-critical); browser 34/34, 52/52, 12/12; TS01–TS08. Source: [M5 report §3](m5-implementation-report.md), `services/api/tests/agent_eval/last_eval_results.json` |
-| Owner-reported | Personal acceptance run: [M5.5 report](m55-owner-acceptance-report.md) |
-| Database/audit corroboration (M5.5) | Rehearsal records and audit rows match the owner's account |
-| **Newly executed in M6** | Fresh-clone Docker rehearsal (section 4); HTTP smoke 22/22 and business smoke 102/102 against that fresh stack; one live assistant query; repository audit; documentation link check |
-| Not re-run in M6 | The full pytest suite and live evaluation (they wipe `poly_erp_test`, which holds the owner rehearsal) |
+| Recorded automated results | 678 backend tests; 27/27 live-model evaluations (11/11 security-critical); browser 34/34, 52/52, 12/12; TS01–TS08. Source: [M5 report §3](m5-implementation-report.md), `services/api/tests/agent_eval/last_eval_results.json` |
+| Self-reported | My personal acceptance run: [M5.5 report](m55-acceptance-report.md) |
+| Database/audit corroboration | Rehearsal records and audit rows match my account |
+| Newly executed during submission preparation | Fresh-clone Docker rehearsal (section 4); HTTP smoke 22/22 and business smoke 102/102 against that fresh stack; one live assistant query; a recording environment smoke test; repository audit; link and archive checks |
+| Not re-run | The full pytest suite and live evaluation (they wipe `poly_erp_test`, which holds my acceptance rehearsal) |
 
 ## 4. Fresh-clone rehearsal
 
-Performed in a separate directory from a local clone of the repository at commit `2e9ff43` (M6 documentation
-commit), following the README Docker path, with isolated names so the existing databases (`poly_erp`,
+Performed in a separate directory from a local clone of the repository at commit `2e9ff43` (a documentation-only
+commit; the implementation is unchanged since `765da91`), following the README Docker path, with isolated names so the existing databases (`poly_erp`,
 `poly_erp_test`, `shots_erp`) were not touched.
 
 | Step | Result |
@@ -56,76 +60,31 @@ commit), following the README Docker path, with isolated names so the existing d
 | Shutdown | `docker compose -p polyfresh --profile app stop`; **no** `down -v` |
 
 Not rehearsed: the native (non-Docker) path in the clone, and the write workflow and the confirmation flow in
-the browser (these were covered by the M5 browser scripts and the owner's acceptance, not repeated here).
+the browser (these were covered by the M5 browser scripts and my own acceptance testing, not repeated here).
 
 **Manual prerequisites a reviewer needs:** Docker Desktop, Ollama with `qwen3:8b` (about 5 GB) running on the host,
 the assessment workbook in `requirements/`, and a `.env` with their own passwords and `DEMO_USER_PASSWORD`.
 **Deviation from the README for isolation only:** the `-p polyfresh` project name and different ports/database
 names in `.env`; a reviewer using the defaults needs neither.
 
-Leftovers from the rehearsal (yours to remove when you wish): folder `poly-erp-fresh-clone`, stopped containers
+Leftovers from the rehearsal (to remove later): folder `poly-erp-fresh-clone`, stopped containers
 and volume of Compose project `polyfresh`. `docker compose -p polyfresh --profile app down -v`
 would remove those but is a destructive volume command, so it was not run.
 
-## 5. Repository security and hygiene audit
+## 5. Source ZIP
 
-| Check | Result |
-|---|---|
-| Tracked files (240 + M6 additions) | Source, docs, lockfiles, scripts only |
-| Assessment PDF and workbook | **Not tracked** (git-ignored, `requirements/*`); required locally by the importer (`WORKBOOK_PATH`); never in history |
-| `.env` | Ignored, never tracked. The real database and demo passwords do not occur anywhere in the history (searched all commits) |
-| `.env.example` | Placeholders only; `DEMO_USER_PASSWORD` empty |
-| Tokens/keys (GitHub, API, SSH, cloud) | None found in any commit |
-| Database dumps, logs, model files | None tracked; dumps live outside the repository |
-| Caches, `.venv`, `node_modules`, `.next` | Ignored, not tracked |
-| Personal absolute paths | None in tracked files |
-| Large files | Largest is `package-lock.json` (268 KB); diagram PNG/SVG and the report PDF (about 0.7 MB) are intentional |
-| Commit metadata | 6 commits by `salskhal`; the commit author email is your personal address, so it is in the history; see decision 4 below |
+`Khalid_Salman-Yusuf_ERP_Agentic_AI_Assessment.zip` is built with `git archive` from the final commit, so it contains exactly the tracked
+source and nothing else: application source (`apps/web`, `services/api`), dependency manifests and lockfiles, Docker and Compose files,
+`.env.example` (no real `.env`), migrations, seed code and synthetic supplements, scripts, README, the technical report (Markdown and PDF),
+all diagrams (sources and renders) and the supporting documentation. It excludes `.git`, `.env`, `node_modules`, `.venv`, `.next`, caches,
+database dumps, logs, model files and the assessment workbook and brief. If the assessors want the workbook included, I can add it to
+the direct package only.
 
-**No secret has entered Git history. No publication blocker was found.**
+## 6. Manual actions, in order
 
-## 6. GitHub preparation (for explicit owner approval; nothing below has been run)
+1. Record the video ([plan](demo-recording-plan.md)) and upload it to Google Drive; paste the link above.
+2. Decide on the public repository after the disclosure review; if approved, publish, then paste the link.
+3. Send the ZIP, the report PDF, the video link and (optionally) the repository link in the assessment WhatsApp group.
 
-Preflight: `git` identity `salskhal` (author email configured); GitHub CLI 2.106.1 is on PATH
-(`C:\Program Files\GitHub CLI`) and authenticated as `salskhal`; no remote is configured; branch `main`.
-
-| Item | Proposal |
-|---|---|
-| Repository name | `poly-packaging-erp` |
-| Owner / visibility | `salskhal`, **private** |
-| Description | "ERP prototype with a governed agentic AI layer (PostgreSQL, FastAPI, Next.js, LangGraph, Ollama)" |
-| Contents | The repository as committed. Assessment brief and workbook stay out (reviewers have their own copies) |
-
-Commands (run only after you approve):
-
-```powershell
-Set-Location <repository root>
-git status                                    # must be clean
-gh repo create salskhal/poly-packaging-erp --private --source . --remote origin --description "ERP prototype with a governed agentic AI layer"
-git push -u origin main
-gh repo view salskhal/poly-packaging-erp --json visibility,url     # confirm PRIVATE
-```
-
-**Reviewer access:** a private repository needs the reviewer's GitHub username or email:
-`gh api -X PUT repos/salskhal/poly-packaging-erp/collaborators/⟦reviewer-username⟧ -f permission=pull`
-(read-only), or Settings → Collaborators. If the assessors want a public link, make that an explicit second
-decision: the content contains no assessment files or secrets, but the brief is confidential, so keep it
-private unless they say otherwise. As a fallback, `git archive --format=zip -o poly-packaging-erp.zip HEAD`
-produces a clean snapshot without the ignored files.
-
-**Decisions needed from you:**
-1. Approve creating the private repository and pushing `main`.
-2. Provide the reviewer's GitHub username/email (or choose the zip fallback).
-3. Confirm whether the assessors already have the workbook (the README tells reviewers to place it in `requirements/`).
-4. Your personal email is in the 6 commit author lines. Leaving it is acceptable for a private repository; changing it
-   means rewriting history (`git filter-repo`), which I will not do without your approval. Prefer: leave it for now.
-
-## 7. Manual actions for the owner, in order
-
-1. Read the closeout report; approve or amend the GitHub plan.
-2. Record the video using [demo-recording-plan.md](demo-recording-plan.md); upload it privately/unlisted; paste the link above.
-3. Push, add the reviewer, verify the repository page signed out (it should be unreachable) and as the reviewer if possible.
-4. Fill the placeholders, send the submission message. The portfolio article is optional and not part of this milestone.
-
-Deadline note: the received date is Friday 4 December 2026; the assumed deadline (Monday 7 December,
-about 12:08 WAT) is **not independently confirmed**. Your internal target is 09:00 WAT.
+Deadline note: the received date is Friday 4 December 2026; the assumed deadline (Monday 7 December, about 12:08 WAT) is **not
+independently confirmed**. My internal target is 09:00 WAT.

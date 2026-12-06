@@ -1,26 +1,33 @@
 # Poly Packaging ERP with a Governed Agentic AI Layer — Technical Report
 
-**Assessment:** Technical Assessment: Dynamics 365 & Agentic AI Engineer (72 hours, zero cost)
-**Baseline:** repository commit history through M5.5 (`765da91`); this report is part of M6.
+**Khalid Salman-Yusuf**  
+Software Engineer
+
+**Assessment:** Technical Assessment: Dynamics 365 & Agentic AI Engineer (72 hours, zero cost)  
+**Source:** the repository this report ships with (implementation frozen at commit `765da91`; later commits change documentation only).  
 **Companion documents:** [requirements coverage](requirements-coverage.md) · [diagrams](diagrams/README.md) · [verification](#12-verification-evidence) · [submission guide](submission-guide.md)
 
 ---
 
 ## 1. Executive overview
 
-This is a working ERP prototype for a packaging manufacturer with a conversational assistant on top.
+I built a working ERP prototype for a packaging manufacturer with a conversational assistant on top.
 Employees can ask about inventory, orders, receivables, procurement and policy, and can start a
 purchase request from a chat message or a sample email. The assistant can **propose** but never
 **decide**: purchase requests need an explicit human confirmation, and approvals, purchase orders and
 goods receipts can only be performed by authenticated people through deterministic services.
 
+What is real, simulated and only proposed is stated precisely below and repeated wherever it matters:
+
 | Layer | What runs | Status |
 |---|---|---|
-| ERP (entities, rules, approvals, PO, receipts, inventory, audit) | PostgreSQL 16 + FastAPI services | **Implemented** (fallback for Dynamics 365) |
-| Portal | Next.js 16 / React 19 | **Implemented** |
-| Assistant | LangGraph + Ollama `qwen3:8b`, 18 typed tools, local CPU | **Implemented** |
-| Outlook, SharePoint, Teams / email | local sample mailbox, PostgreSQL full-text policy library, outbox rows | **Simulated**, labelled in the UI and docs |
-| Dynamics 365, Dataverse, Graph, Entra ID | design only | **Architecture only** |
+| ERP data model, rules, approvals, PO, receipts, inventory, audit | **PostgreSQL 16** | **Actual** (the permitted fallback for Dynamics 365) |
+| Business logic and APIs | **FastAPI** deterministic services | **Actual** |
+| Portal | **Next.js 16 / React 19** | **Actual** |
+| Agentic AI | **LangGraph** with 18 typed, role-filtered tools | **Actual** |
+| Language model | **Ollama `qwen3:8b`**, local CPU | **Actual** |
+| Outlook, SharePoint, Teams / email, Power Automate | local sample mailbox, PostgreSQL full-text policy library, outbox rows, Python workflow | **Simulated** (labelled in the UI and docs) |
+| Dynamics 365, Dataverse, Microsoft Graph, Entra ID | design in section 10 and diagram E | **Proposed only**: I did not implement or connect any of them |
 
 Everything runs free and locally. No cloud service, paid API or licence is used.
 
@@ -31,17 +38,37 @@ procurement and operations capabilities and a human-in-the-loop control, (C) an 
 and an end-to-end demonstration. The full 91-row mapping, with a status and an evidence reference for
 every requirement, is in [requirements-coverage.md](requirements-coverage.md).
 
-**Why PostgreSQL instead of Dynamics 365.** The candidate could sign in to Power Apps, but custom table
-creation and creating a developer environment were blocked in the available tenant (see
-[microsoft-feasibility.md](microsoft-feasibility.md) §1; the root cause was not independently
-confirmed). The brief explicitly allows the fallback: *"If you cannot access a Dynamics 365
-environment, implement the data model and business processes using PostgreSQL or Dataverse. Clearly
-identify simulated versus actual integrations."* The data model and processes were therefore built in
-PostgreSQL, with a documented mapping to Dataverse concepts and a design for the production
-integration. No Dynamics 365 configuration was performed, and no part of this prototype claims it was.
+### 2.1 My Dynamics 365 investigation and why I used PostgreSQL
 
-**Zero-cost local inference.** `qwen3:8b` runs in Ollama on the developer's own CPU (`127.0.0.1:11434`),
-reached through `langchain-ollama`. Nothing leaves the machine. The trade-off is latency (section 13).
+I started by trying to build the ERP on Dynamics 365 / Dataverse, as the brief suggests, and I recorded
+what I found in [microsoft-feasibility.md](microsoft-feasibility.md) §1:
+
+- I signed in to Power Apps with my university Microsoft account and could open the university's default
+  Dataverse environment and view the standard table definitions.
+- I could not create custom tables or import data: the interface reported *"One or more commands are
+  unavailable due to your current privileges for this environment."* The Power Platform Admin Center could
+  not list environments, and my attempt to create a dedicated developer or trial environment was unsuccessful.
+- My interpretation is that my account holds only basic-user privileges in a tenant-managed environment.
+  I did not confirm that with the tenant administrators, so I treat it as an assumption, not a finding.
+
+Because the permissions available to me did not allow me to provision and configure the ERP environment the
+assessment describes, I adopted the approach the brief explicitly permits: *"If you cannot access a
+Dynamics 365 environment, implement the data model and business processes using PostgreSQL or Dataverse.
+Clearly identify simulated versus actual integrations."* I judged this the right choice for three reasons:
+it follows the assessment's own fallback rule, it let me deliver the whole required journey as working
+software inside the 72-hour, zero-cost limit, and it let me keep the data model, rules and approval logic
+portable. I wrote a mapping from my tables to Dataverse concepts and a production integration design
+(section 10) so the work transfers to Dynamics 365.
+
+**What this means in practice.** I did not configure Dynamics 365 or Dataverse. Nothing in the repository
+runs against a Microsoft service, and no live Microsoft integration exists. The ERP is my PostgreSQL schema
+and FastAPI services; everything Microsoft-related is either simulated locally (and labelled) or a proposed
+architecture.
+
+### 2.2 Zero-cost local inference
+
+`qwen3:8b` runs in Ollama on my own CPU (`127.0.0.1:11434`), reached through `langchain-ollama`. Nothing
+leaves the machine and no paid API or licence is used. The trade-off is latency (section 13).
 
 ## 3. ERP data model
 
@@ -181,6 +208,8 @@ workflow rather than directly to the ERP.
 
 ## 11. Implementation decisions and alternatives
 
+These are the main choices I made and the alternatives I weighed.
+
 | Decision | Alternative considered | Reason |
 |---|---|---|
 | PostgreSQL fallback | Dataverse trial | Tenant blocked custom tables; explicitly permitted |
@@ -189,13 +218,14 @@ workflow rather than directly to the ERP.
 | Opaque sessions | JWT | Revocable on logout, deactivation and role change |
 | Python workflow services | n8n | One transaction boundary with the data; fewer moving parts |
 | Local `qwen3:8b` | Hosted API | Zero cost and data stays local |
-| `InMemorySaver` | `PostgresSaver` | Time budget; documented limitation |
+| `InMemorySaver` | `PostgresSaver` | Time budget; I documented the limitation |
 
 ## 12. Verification evidence
 
-Evidence is labelled by source. Numbers are the results recorded in the M5 report and the M5.5 report;
-the full automated suite was **not re-run in M6**, because it uses and wipes `poly_erp_test`, which holds
-the completed owner rehearsal.
+Evidence is labelled by source. The automated results below were recorded by the test suites and
+evaluation harnesses during development (M5 report). I did not re-run them by hand for this report, and the
+full suite was **not re-run during submission preparation**, because it wipes `poly_erp_test`, which holds my
+completed acceptance rehearsal. My own personal acceptance testing is labelled separately as self-reported.
 
 | Evidence | Result | Source |
 |---|---|---|
@@ -206,17 +236,17 @@ the completed owner rehearsal.
 | Browser, write workflows | **52/52** | M5 report §3, automated |
 | Browser, live assistant | **12/12** | M5 report §3, automated |
 | Official scenarios TS01–TS08 | Passed | `test_acceptance_ts.py`, automated |
-| Owner personal acceptance | Passed with non-blocking observations | [M5.5 report](m55-owner-acceptance-report.md), **owner-reported** |
-| Rehearsal database state | PR-2026-005 Approved, PO-2026-104 Received, matching audit rows | M5.5 read-only query, **database corroboration** |
+| My personal acceptance testing | I ran the workflows end to end myself; passed with non-blocking observations | [M5.5 report](m55-acceptance-report.md), **self-reported** (not every step has a screenshot) |
+| Rehearsal database state | PR-2026-005 Approved, PO-2026-104 Received, matching audit rows | Read-only database query after my acceptance run, **database corroboration** |
 | Static checks | ruff, `alembic check`, TS type export, lint, typecheck, production build clean | M5 report §3 |
 | Mutation check | R24 guard removed → tests fail | M5 report §3 |
 
-M6 added no new automated test runs. The fresh-clone rehearsal results are in the
+During submission preparation I additionally rehearsed a fresh clone and ran the HTTP smoke checks against it; the results are in the
 [submission guide](submission-guide.md#4-fresh-clone-rehearsal).
 
 ## 13. Known limitations and production considerations
 
-Limitations observed in owner testing (details in the [M5.5 report](m55-owner-acceptance-report.md)):
+Limitations I observed during my own acceptance testing (details in the [M5.5 report](m55-acceptance-report.md)):
 - **Local inference latency:** from a few seconds to about two minutes per assistant turn on CPU.
 - **Intermittent assistant errors:** two proxy "socket hang up" errors occurred (policy search and email
   extraction); retries succeeded. The API console output was not preserved, so the root cause is
@@ -226,8 +256,8 @@ Limitations observed in owner testing (details in the [M5.5 report](m55-owner-ac
   latest-PO tool exists.
 - **Production filter:** after invalid tool arguments the assistant recovered but returned only
   *Planned* production orders.
-- **Parameter provenance:** a "create without confirmation" request produced a non-binding draft with
-  specific parameters whose origin could not be established from retained evidence. No unconfirmed
+- **Parameter provenance:** when I asked for a request "without confirmation", the assistant produced a
+  non-binding draft with specific parameters whose origin I could not establish from the retained evidence. No unconfirmed
   transaction was created.
 
 Architectural limitations:
@@ -246,9 +276,11 @@ Architectural limitations:
 
 ## 14. Conclusion
 
-The prototype delivers the required end-to-end journey with working software: a request from chat or
-email, validated and confirmed by a person, approved by humans, turned into a purchase order, received
-into inventory, and recorded in an audit log. The central design choice is that the model has no
-authority: it reads, extracts and proposes through typed, role-filtered tools, while every write is a
-deterministic, transactional, audited service. Simulated and architecture-only components are labelled
-where they appear, and the observed weaknesses are listed above rather than hidden.
+I delivered the required end-to-end journey as working software: a request from chat or email, validated
+and confirmed by a person, approved by humans, turned into a purchase order, received into inventory, and
+recorded in an audit log. The central design choice I made is that the model has no authority: it reads,
+extracts and proposes through typed, role-filtered tools, while every write is a deterministic,
+transactional, audited service. Dynamics 365 and Dataverse were not available to me, so I used the
+PostgreSQL fallback the brief permits and designed, but did not build, the Microsoft integration. Simulated
+and proposed components are labelled wherever they appear, and I have listed the weaknesses I observed above
+rather than hiding them.

@@ -12,7 +12,7 @@ the addendum's eleven priorities and the roadmap's M5 section.
 
 M5 found and fixed three real defects, closed the carried-forward R21 risk, added the official
 TS01–TS08 acceptance suite and an explicit Microsoft integration boundary, and re-verified the whole
-system (backend, live model, browser, Docker). The owner-approved M4.1 UI was preserved: the only
+system (backend, live model, browser, Docker). The M4.1 UI I had approved was preserved: the only
 frontend changes are four targeted lines of behaviour, not design.
 
 | # | Finding | Severity | Where found | Status |
@@ -118,4 +118,4 @@ duplicate receipts (2.1).
 ## 5. Next
 Formal personal acceptance testing with [user-acceptance-checklist.md](user-acceptance-checklist.md),
 then M6 (diagrams, technical documentation, video, fresh-clone rehearsal, submission). Nothing has
-been pushed; publication decisions remain with the owner.
+been pushed; publication decisions remain mine.

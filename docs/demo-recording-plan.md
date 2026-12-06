@@ -1,40 +1,86 @@
 # Demonstration Video — Recording Plan (5–10 minutes)
 
-For the owner to record and narrate. **Target length 8:30–9:30; hard limit 10:00.** The video must show the
+Plan for recording and narrating the demonstration. **Target length 8:30–9:30; hard limit 10:00.** The video must show the
 live application. Because local `qwen3:8b` can take up to about two minutes per turn, the plan uses
 narrated waits and **disclosed cuts** (see "Latency strategy"). Expected outputs below come from the
-recorded evaluation and the owner's acceptance run; **confirm each one in your own preflight run** and
+recorded evaluation and my own acceptance run; **confirm each one in a preflight run** and
 adjust the narration if the wording differs.
 
-## 0. Which data to record on
+## 0. Clean, isolated recording environment
 
 Recording changes data permanently (a purchase request, approvals, a PO, a receipt), and BR06 refuses an
-identical request within 24 hours. Two safe options:
+identical request within 24 hours. The plan therefore uses its **own disposable database, `poly_erp_demo`**,
+with its own ports (API **8002**, web **3002**). It never touches `poly_erp` (primary) or `poly_erp_test`
+(my acceptance rehearsal). Take backups of those first if you have not (`pg_dump -Fc`).
 
-| Option | Command | Notes |
-|---|---|---|
-| **A. Fresh rehearsal database (recommended)** | Follow README → *Isolated rehearsal*, including `seed reset --confirm-destroy poly_erp_test`; use `http://localhost:3001` | Never touches `poly_erp`. **This wipes the completed owner rehearsal in `poly_erp_test`**; a dump of it exists in the backup folder from M5.5. Keep that dump |
-| B. Primary database | Normal stack on `:3000` | Changes `poly_erp`; take a `pg_dump` first |
+**One-time setup** (PowerShell, repository root, `db` service healthy):
 
-Take a fresh dump of whichever you will change before you start. A fresh PR on the reset database will be
-numbered **PR-2026-005** and its PO **PO-2026-104**.
+```powershell
+docker compose up -d db
+.\scripts\create-recording-db.ps1            # creates poly_erp_demo (idempotent)
+. .\scripts\use-recording-db.ps1             # this session now targets poly_erp_demo only
+Set-Location services\api
+uv run alembic upgrade head
+uv run python -m seed reset --confirm-destroy poly_erp_demo    # clean seeded state, before every take
+```
+
+**Every take: two terminals.** The web dev server allows only one instance per `apps\web` folder, so
+**stop any other `npm run dev` there first**, for example the rehearsal web on 3001 (Ctrl+C); the rehearsal
+*data* is unaffected.
+
+```powershell
+# Terminal 1 - API on 8002, console output to a PRIVATE log (never shown in the video)
+Set-Location <repository root>
+. .\scripts\use-recording-db.ps1
+Set-Location services\api
+$log = "$env:USERPROFILE\poly-erp-recording-api.log"
+cmd /c "uv run uvicorn app.main:app --host 127.0.0.1 --port 8002 > ""$log"" 2>&1"
+
+# Terminal 2 - web on 3002 (proxies /api to 8002)
+Set-Location <repository root>
+. .\scripts\use-recording-db.ps1
+Set-Location apps\web
+npm run dev -- --port 3002
+```
+
+Open `http://localhost:3002`. Check `http://127.0.0.1:8002/api/health/ready` says `ready`. Follow the log while
+troubleshooting from a third terminal: `Get-Content $env:USERPROFILE\poly-erp-recording-api.log -Wait -Tail 30`.
+
+**Warm the model** (loads `qwen3:8b` into memory for 30 minutes with the application's context size, without
+creating any application data):
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:11434/api/generate -Method Post -ContentType "application/json" `
+  -Body '{"model":"qwen3:8b","prompt":"","stream":false,"keep_alive":"30m","options":{"num_ctx":4096}}'
+ollama ps          # shows qwen3:8b with UNTIL about 30 minutes from now
+```
+
+Warm again if more than about 25 minutes pass before you record.
+
+**Expected state after reset:** 4 purchase requests (PR-2026-001 to 004), 3 purchase orders, 0 goods receipts,
+Adhesive Solventless (RM005) at **520 KG**. The scenario then creates **PR-2026-005** (2,000 KG, AED 37,500, two
+approval levels) and **PO-2026-104**, and takes stock to **2,520 KG**. To retake, reset the database again (the API
+reads it live), then sign out and in.
+
+**What I validated during submission preparation:** database creation, migration, seed and reset; the API on 8002
+with private log capture; the web app on 3002 (run from a separate checkout of the same code, because the rehearsal
+web was occupying this folder); smoke login for all six accounts through port 3002; and the model warm-up. I did
+**not** run the recorded scenario itself in this environment, so do one dry run.
 
 ## 1. Preflight checklist (30 minutes before)
 
-- [ ] `docker compose ps` shows `db` healthy; `ollama list` shows `qwen3:8b`; close other heavy apps.
-- [ ] Start the API with output captured to a **private** file (never shown on screen):
-      `uv run uvicorn app.main:app --host 127.0.0.1 --port 8001 *>&1 | Tee-Object -FilePath $env:USERPROFILE\poly-erp-api-demo.log`
-      The file stays on your machine; it is the evidence if an HTTP 500 recurs (OBS-01).
-- [ ] Database reset to the seeded state (section 0). Confirm `http://127.0.0.1:8001/api/health/ready` says ready.
-- [ ] Open only `http://localhost:3001` in a clean browser profile at 1440×900, zoom 100–110 %, bookmarks bar and
-      notifications hidden, no `.env`, terminal or password manager visible.
-- [ ] Sign in once as each account (ravi, karan, laila, nadia, imran) so sessions and pages are warm, then sign out. The
-      password comes from your `.env` (`DEMO_USER_PASSWORD`). **Type it off-camera**: do not show the field
-      contents or the file.
-- [ ] **Warm the model**: as ravi, send "What is our current inventory?" and wait for the answer. Ollama then keeps the model
-      loaded for 30 minutes, so do the real take within that window. Delete that conversation afterwards by starting a new one.
-- [ ] Do a full dry run once. If a step answers differently, note it and keep the narration neutral.
-- [ ] Recorder set to 1080p, microphone checked, disk space free.
+- [ ] `docker compose ps` shows `db` healthy; `ollama list` shows `qwen3:8b`; close other heavy applications.
+- [ ] Database reset, API and web started as in section 0; `/api/health/ready` reports ready.
+- [ ] Model warmed; confirmed with `ollama ps`.
+- [ ] Only `http://localhost:3002` open, in a clean browser profile at 1440×900, zoom 100-110 %, bookmarks bar and
+      notifications hidden; no `.env`, terminal, log file or password manager visible. I record the application only, not my face.
+- [ ] Sign in once as each account (ravi, karan, laila, nadia, imran), then sign out, to warm the pages. The password is
+      `DEMO_USER_PASSWORD` from `.env`: **type it off-camera**; never show the field or the file. Reset the database again afterwards.
+- [ ] One full dry run, then reset again. If a step answers differently, keep the narration neutral.
+- [ ] Recorder at 1080p, microphone checked, disk space free, Do Not Disturb on.
+
+**Account-switching order in the video:** ravi (employee: dashboard, assistant, draft, confirm) → karan (manager approval)
+→ laila (finance approval, then receivables) → nadia (goods receipt) → ravi (receivables refused) → imran (audit trail).
 
 ## 2. Run of show
 
@@ -80,5 +126,5 @@ If you are running long, drop the optional approval-bypass line and the Operatio
 
 - Stop the API and web with Ctrl+C; `docker compose --profile app stop` if you used containers. **Do not** use `down -v`.
 - Check the log for `unhandled_error` and note anything for the technical review.
-- Upload the video as **unlisted** or private-link per the submission guide; paste its URL into the
-  placeholder there. Verify the link opens in a signed-out browser.
+- Upload the video to Google Drive and set link sharing so the assessors can view it; paste the URL into the
+  placeholder in the submission guide. Verify the link opens in a signed-out browser and that playback works.

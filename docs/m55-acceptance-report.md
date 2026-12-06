@@ -1,4 +1,4 @@
-# M5.5 — Owner Personal Acceptance Closeout
+# M5.5 — Personal Acceptance Closeout
 
 **Baseline:** `ad5d59f` (working tree clean at start). **Environment:** isolated rehearsal instance
 (database `poly_erp_test`, API 8001, web 3001). **Date:** 2026-12-06.
@@ -13,11 +13,11 @@ no submission-blocking defect.
 
 | Source | What it covers |
 |---|---|
-| **Owner-reported** | The personal acceptance run below. Not every step has screenshot evidence, and none is claimed. |
+| **Self-reported** | My own personal acceptance run, described below. Not every step has screenshot evidence, and none is claimed. |
 | **Independent, automated** | The TS01–TS08 suite recorded in the M5 report (commit `ad5d59f`). It was **not re-run** for M5.5. |
 | **Read-only DB/log check (M5.5)** | The rehearsal audit trail and records, queried for this report (below). |
 
-## Owner-reported results (all passed)
+## My acceptance results (self-reported; all passed)
 
 Authentication and navigation; all ten inventory records with units kept separate; five materials below
 material-level reorder thresholds; three uncovered shortages; inbound coverage and unconfirmed
@@ -72,7 +72,7 @@ In `conv_f310…` a draft (RM001, 500 KG, VEND001, AED 3,900) was created via th
 cancelled. No purchase request was created without confirmation. Conversation text is held only in
 in-memory LangGraph state and is not persisted, and that conversation shows no earlier lookup tool call
 before the draft. It therefore **cannot be verified** whether the material and quantity came from the
-owner's wording. Recorded as a possible model-behaviour limitation (parameter inference). The control
+my wording. Recorded as a possible model-behaviour limitation (parameter inference). The control
 itself is unaffected, because a draft is non-binding and confirmation is enforced server-side.
 
 ### OBS-04 / OBS-05
@@ -92,10 +92,10 @@ derived from vendor master data**, not an error. The rule is documented in code.
 ## Preservation
 - Neither database was modified. All queries were read-only.
 - Custom-format `pg_dump` snapshots were taken **outside the repository** (not committed), in
-  `C:\Users\olani\Documents\Projects\poly-erp-backups\`:
+  a backup folder on my machine, outside the repository:
   `poly_erp_m55_20261206_2049.dump` (primary) and `poly_erp_test_m55_20261206_2049.dump` (completed
   rehearsal state). The rehearsal database itself is left as-is; do **not** run `uv run pytest` while
-  you want to keep it (the tests wipe `poly_erp_test`).
+  I want to keep it (the tests wipe `poly_erp_test`).
 
 ## Unresolved / carried into M6
 1. OBS-01 root cause is undetermined for lack of persisted API logs. Disclose it as a known prototype

@@ -1,0 +1,34 @@
+%% C. Agent execution and governance
+flowchart TD
+  classDef ai fill:#fde7c8,stroke:#b45f06,color:#222
+  classDef det fill:#dbe9f6,stroke:#1f5f99,color:#222
+  classDef human fill:#e2f0d9,stroke:#38761d,color:#222
+  classDef fail fill:#f8d7da,stroke:#a94442,color:#222
+
+  A["1. Authenticated user message<br/>session cookie + CSRF"]:::det
+  B["2. Trusted execution context built by the server<br/>user, role, conversation id<br/>agent context strips human-only permissions"]:::det
+  C["3. Role-filtered tool set bound to the model<br/>(structurally no approval / PO / receipt / SQL tool)"]:::det
+  D["4. LangGraph orchestration<br/>qwen3:8b chooses a tool and arguments<br/>step limit 12, tool limit 6, loop guard"]:::ai
+  E{"5. Tool argument validation<br/>schema + executor RBAC re-check"}:::det
+  F["6. Deterministic ERP service call<br/>authoritative result, audited as agent_tool<br/>on behalf of the user"]:::det
+  G["7. Grounding<br/>deterministic summaries; numbers, IDs, currency<br/>must exist in tool output"]:::det
+  H["8. Answer to the user"]:::ai
+  I["9. Non-binding draft (write intent only)<br/>server computes price, vendor, approvers, rules<br/>bound to user, conversation, 15-min TTL, fingerprint"]:::det
+  J["10. interrupt(): graph pauses<br/>nothing written to the ERP"]:::det
+  K["11. Human clicks Confirm in the UI<br/>chat text cannot confirm"]:::human
+  L{"12. Freshness validation<br/>draft not expired, same user, fingerprint matches"}:::det
+  M["13. Transactional submission<br/>locks rows; re-derived terms must equal<br/>confirmed terms, else 409 CONFIRMED_TERMS_CHANGED"]:::det
+  N["14. Purchase request created, approvers notified<br/>audit event in the same transaction"]:::det
+  O["15. Human-only approval authority<br/>assigned Manager / Finance decide in the ERP portal<br/>PO is created only by the final approval"]:::human
+  X1["Invalid arguments / unknown tool<br/>structured error, model may retry once;<br/>audited tool_validation_failed"]:::fail
+  X2["Model offline or timeout<br/>clean 503 / 504; ERP portal unaffected"]:::fail
+  X3["Draft expired, stale or rejected<br/>(inactive vendor, duplicate)<br/>nothing written, audited"]:::fail
+
+  A --> B --> C --> D --> E
+  E -- valid --> F --> G --> H
+  E -- invalid --> X1 --> D
+  D -. "inference fails" .-> X2
+  D -- "write intent" --> I --> J --> K --> L
+  L -- fresh --> M --> N --> O
+  L -- "stale / expired" --> X3
+  M -- "terms changed" --> X3

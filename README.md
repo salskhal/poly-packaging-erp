@@ -1,325 +1,315 @@
-# Poly Packaging ERP — prototype with an agentic AI layer
+# Poly Packaging ERP — prototype with a governed agentic AI layer
 
-A PostgreSQL-backed ERP prototype for Poly Packaging (the fallback the assessment allows when no
-Dynamics 365 environment is available), with a FastAPI backend, a Next.js portal, and a governed
-local-LLM assistant (LangGraph + Ollama `qwen3:8b`).
+A working ERP prototype for a packaging manufacturer, with a conversational assistant that can read
+business data, extract purchase requests from emails and **propose** purchases, but cannot approve
+anything. Built for the *Dynamics 365 & Agentic AI Engineer* assessment under a zero-cost constraint.
 
-> **Status: M5 complete; M5.5 owner personal acceptance passed (GO for M6 submission preparation;
-> see [docs/m55-owner-acceptance-report.md](docs/m55-owner-acceptance-report.md)).** M5 (integration and hardening): On top of the schema, importer, authentication
-> (M1), role-scoped reads and reports (M2), transactional procurement/approval/receipt/hold
-> workflows (M3) and the governed **AI Assistant** (`/assistant`, M4: LangGraph `StateGraph`,
-> `InMemorySaver`, `interrupt()`, local Ollama `qwen3:8b`, 18 role-filtered typed tools in three
-> capability groups), M5 adds durable goods-receipt deduplication, transaction-level protection of
-> the financial terms a person confirms on an assistant draft, explicit Microsoft integration
-> boundaries, and the official TS01–TS08 acceptance suite. Purchase requests proposed from chat or
-> the local sample mailbox require explicit human confirmation; financial approvals, PO creation,
-> goods receipts and hold releases remain strictly human-only in the ERP portal.
->
-> **Integration status disclosure:** PostgreSQL ERP, FastAPI, Next.js, LangGraph orchestration, and
-> local Ollama `qwen3:8b` are implemented and functional. Outlook is **Local sample mailbox — Outlook
-> simulation.** (`seed/sample_emails/`). SharePoint is **Local policy library — SharePoint
-> simulation.** (PostgreSQL full-text search over `seed/documents/`). Email and Teams notifications
-> are **simulated** outbox rows. Power Automate is represented by deterministic Python workflow
-> services. Dynamics 365, Dataverse, Microsoft Graph, and Entra ID remain architecture-only.
->
-> See [docs/m5-implementation-report.md](docs/m5-implementation-report.md),
-> [docs/user-acceptance-checklist.md](docs/user-acceptance-checklist.md),
-> [docs/m4-implementation-report.md](docs/m4-implementation-report.md),
-> [docs/agent-tools.md](docs/agent-tools.md), [docs/agent-evaluation.md](docs/agent-evaluation.md),
-> [docs/m3-implementation-report.md](docs/m3-implementation-report.md),
-> [docs/m2-implementation-report.md](docs/m2-implementation-report.md), and
-> [docs/m1-implementation-report.md](docs/m1-implementation-report.md).
+> **Read first.** Dynamics 365 / Dataverse was not available in the author's tenant, so, as the brief
+> explicitly allows, the ERP is implemented in **PostgreSQL + FastAPI**. Integration status is stated
+> plainly in [Microsoft integration status](#microsoft-integration-status): nothing Microsoft is live.
 
-| Component | Technology | Runs |
-|---|---|---|
-| Database | PostgreSQL 16.16 | Docker (`127.0.0.1:5433`) |
-| API | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2, LangGraph, uv | Native Windows (dev) or Docker |
-| Web | Next.js 16.5 (App Router), React 19, TypeScript, Tailwind CSS 4 | Native Windows (dev) or Docker |
-| LLM | Ollama `qwen3:8b` (`langchain-ollama`) | Windows host only (`127.0.0.1:11434`), never in Compose |
+| Reviewer shortcuts | |
+|---|---|
+| Technical report (start here) | [docs/technical-report.md](docs/technical-report.md) ([PDF](docs/technical-report.pdf)) |
+| Requirement-by-requirement status | [docs/requirements-coverage.md](docs/requirements-coverage.md) |
+| Architecture diagrams (A–E) | [docs/diagrams/](docs/diagrams/README.md) |
+| Run it | [Quick start](#quick-start-docker-compose) |
+| Demonstration script | [docs/demo-recording-plan.md](docs/demo-recording-plan.md) |
 
-## 1. Prerequisites
+## 1. Business problem
 
-- Windows 10/11 with **Docker Desktop** (Compose v2), **Python 3.12**, **uv**, **Node.js ≥ 20.9** (tested
-  on 26.14) and **Git**. All commands below are **Windows PowerShell 5.1** compatible (no `&&`).
-- Optional for M4+: **Ollama** with `qwen3:8b` installed on the host.
+Poly Packaging's operational data (stock, vendors, purchase and sales orders, production) is scattered,
+and staff cannot quickly ask "what is low, what is late, what should we order" or raise a compliant purchase
+request. The prototype centralises the data in one ERP, enforces the company's approval and validation rules
+in code, and lets employees use natural language, while keeping every financial decision with a human.
 
-## 2. Place the original workbook
+## 2. What is implemented
 
-The assessment files are not in Git. Copy them into `requirements/`:
+- **ERP:** customers, vendors, products, raw materials, purchase and sales orders, inventory with a movement
+  ledger, employees, production orders, goods receipts, policies, notifications and an append-only audit log
+  (25 tables, [diagram B](docs/diagrams/b-erd.svg)). The assessment workbook is imported with original IDs.
+- **Workflows:** purchase request → threshold-routed Manager/Finance approval → purchase order → goods
+  receipt → inventory update; duplicate and inactive-vendor prevention; sales-order hold review (BR01–BR07).
+- **Assistant:** LangGraph + local Ollama `qwen3:8b` with 18 role-filtered typed tools: business
+  intelligence, procurement (including email extraction) and operations (including policy search).
+- **Human-in-the-loop:** the agent drafts; a person confirms; humans approve; the system executes. No agent
+  tool can approve, create a PO, receive goods or release a hold.
+- **Security:** server-side sessions, role × endpoint authorisation, field filtering, idempotency, audit.
 
-```powershell
-# requirements\Poly_Packaging_Sample_Dataset.xlsx   (required by the importer)
-# requirements\Khalid_test.pdf                      (reference only)
-.\scripts\verify-source-files.ps1    # checks presence and SHA-256
-```
+## 3. Key architecture decisions
 
-## 3. Configure the environment
+| Decision | Why |
+|---|---|
+| PostgreSQL fallback for Dynamics 365 | Tenant blocked custom tables; the brief permits it |
+| Model has **no write authority** | Reads, extraction and drafts only; every write is a deterministic, transactional service |
+| Confirmation by UI click via LangGraph `interrupt()` | Chat text can be manipulated; a click on an authenticated session cannot |
+| Confirmed terms re-verified inside the write transaction | Prevents a draft confirmed at one price being saved at another |
+| Local inference (Ollama) | Zero cost; data never leaves the machine |
+
+## 4. Technology stack
+
+| Component | Technology |
+|---|---|
+| Database | PostgreSQL 16.16 (Docker, `127.0.0.1:5433`) |
+| API | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2, LangGraph, `uv` |
+| Web | Next.js 16.5 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui |
+| LLM | Ollama `qwen3:8b` via `langchain-ollama`, on the **host** (`127.0.0.1:11434`), never in Compose |
+
+## 5. Architecture
+
+![System architecture](docs/diagrams/a-system-architecture.svg)
+
+More: [agent governance (C)](docs/diagrams/c-agent-governance.svg) ·
+[procurement sequence (D)](docs/diagrams/d-procurement-sequence.svg) ·
+[Microsoft production target (E)](docs/diagrams/e-microsoft-production.svg). Editable Mermaid sources sit next to each image.
+
+## 6. Prerequisites
+
+- Windows 10/11 with **Docker Desktop** (Compose v2), **Git**. For the native path also **Python 3.12**,
+  **uv** and **Node.js ≥ 20.9**.
+- **Ollama** with the model installed: `ollama pull qwen3:8b` (about 5 GB). The assistant needs it; the
+  rest of the ERP works without it. A multi-core CPU and 16 GB RAM are advisable, as responses can take
+  seconds to about two minutes.
+- The two **original assessment files**, which are deliberately not in Git: put
+  `Poly_Packaging_Sample_Dataset.xlsx` in `requirements/` (the importer reads it). See
+  [requirements/README.md](requirements/README.md). Verify with `.\scripts\verify-source-files.ps1`
+  (it expects the assessors' original files and also checks the brief PDF if present).
+
+All commands are **Windows PowerShell 5.1** compatible (no `&&`). Run them from the repository root unless a
+`Set-Location` says otherwise.
+
+## 7. Environment configuration
 
 ```powershell
 Copy-Item .env.example .env
-notepad .env   # change every password; keep the URLs in step with them
+notepad .env
 ```
 
-`DEMO_USER_PASSWORD` is **required** and deliberately empty in `.env.example`: choose your own
-development-only password (at least 12 characters; a generator command is in `.env.example`). The seed
-refuses empty, short or placeholder values. The database role passwords are read by PostgreSQL only
-when its data volume is first created.
-
-## 4. Start PostgreSQL
+In `.env`, replace every `change-me-*` password (the three `PP_*`/superuser passwords and the matching
+passwords inside the four database URLs) with your own. **Set `DEMO_USER_PASSWORD`** to a password of your
+choice (at least 12 characters). It is deliberately empty in the template, and the seed refuses an empty
+or weak value. Example generator:
 
 ```powershell
-docker compose up -d db
-docker compose ps          # wait for "healthy"
+-join ((48..57)+(65..90)+(97..122) | Get-Random -Count 20 | ForEach-Object {[char]$_})
 ```
 
-The first start runs `infra/postgres/init/01-roles-and-databases.sh`, which creates:
-`pp_owner` (owns the schema, runs migrations/seed), `pp_app` (least-privilege runtime role used by the
-API), the `poly_erp` database and the isolated `poly_erp_test` database used by the tests.
+`.env` is git-ignored. Never commit it. PostgreSQL reads the database passwords **only when its data volume
+is first created**; changing them later needs a new volume (see Shutdown for the safe options).
 
-## 5. Backend dependencies
+## 8. Quick start (Docker Compose)
+
+> **Two different commands.** `docker compose up -d db` starts **PostgreSQL only** (use it for the native
+> path). The full application (database, API and web) needs the `app` profile:
+> `docker compose --profile app up -d --build`. Without `--profile app`, only the database starts.
 
 ```powershell
+# 1. Ollama on the host (separate terminal, or already running as a tray app)
+ollama pull qwen3:8b
+
+# 2. Build and start db + api + web (first build takes a few minutes)
+docker compose --profile app up -d --build
+docker compose --profile app ps          # wait until db is "healthy" and api, web are "Up"
+
+# 3. Load the data (first run only; idempotent; creates the six demo accounts)
+docker compose --profile app run --rm api python -m seed all
+
+# 4. Open the portal
+start http://localhost:3000
+```
+
+The API container runs `alembic upgrade head` on start, then serves under a least-privilege database role.
+Ollama is reached from the containers through `host.docker.internal`.
+
+## 9. Alternative: native development mode
+
+```powershell
+docker compose up -d db                   # PostgreSQL only; wait for "healthy"
 Set-Location services\api
 uv sync --frozen
-```
-
-## 6. Frontend dependencies
-
-```powershell
-Set-Location ..\..\apps\web
+uv run alembic upgrade head
+uv run python -m seed all                 # workbook import + labelled synthetic supplements + demo logins
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+# second terminal, repository root
+Set-Location apps\web
 npm ci
-Set-Location ..\..
+npm run dev                               # http://localhost:3000
 ```
 
-## 7. Database migrations
+Stop any Compose `api`/`web` first: both modes use ports 8000 and 3000 and share one database volume.
+The importer validates the workbook and writes **nothing** if anything is wrong; rerunning it is safe.
+
+## 10. URLs
+
+| What | URL |
+|---|---|
+| Portal | http://localhost:3000 (assistant at `/assistant`) |
+| API health / readiness | http://127.0.0.1:8000/api/health · `/api/health/ready` |
+| API docs (OpenAPI) | http://127.0.0.1:8000/api/docs |
+| Ollama | http://127.0.0.1:11434 |
+
+## 11. Demo accounts
+
+Seeded accounts are synthetic and development-only. Each signs in with the email below and **the
+`DEMO_USER_PASSWORD` you chose in `.env`**. No password is stored in the repository. To change it later:
+edit `.env`, then `uv run python -m seed rotate-demo-passwords` (native) or
+`docker compose --profile app run --rm api python -m seed rotate-demo-passwords`.
+
+| Email | Person | Role | Use it to |
+|---|---|---|---|
+| ravi@polypack.example | Ravi Menon | Employee | ask the assistant, raise requests; sees no finance |
+| nadia@polypack.example | Nadia Farooq | Employee (Procurement) | receive goods |
+| karan@polypack.example | Karan Shah | Manager | approve first level; review holds |
+| laila@polypack.example | Laila Ahmed | Finance | approve above AED 25,000; receivables; audit |
+| imran@polypack.example | Imran Qureshi | Administrator | audit trail; **no** commercial data, cannot approve |
+| meera@polypack.example | Meera Das | Employee (Sales) | a second requester |
+
+## 12. Suggested demonstration workflow
+
+1. Sign in as **ravi**, open **Assistant**. Ask *Which raw materials are running low?* (uncovered
+   shortages RM002, RM004, RM006), then *Which sales orders are delayed or blocked?*
+2. Pick sample email **SYN-MAIL-002 → Extract & draft**: 2,000 kg Adhesive Solventless, AED 37,500, two
+   approval levels. Nothing is saved yet. Click **Confirm & Submit** → PR-2026-005.
+3. Sign in as **karan** → Approvals → approve; **laila** → approve (above AED 25,000) → PO-2026-104 is created.
+4. **nadia** → the purchase order → receive 2,000 KG; Inventory shows 520 → 2,520 KG.
+5. As ravi ask *Which customers have outstanding payments?* (refused); as laila (allowed, synthetic data).
+6. **imran** → Audit trail shows each step with actor and outcome.
+
+Local model responses take seconds to about two minutes. Write steps change data permanently, and BR06
+refuses an identical request within 24 hours; to rehearse safely see *Isolated rehearsal* below.
+
+## 13. Verification
+
+Recorded results (M5/M5.5; the commands below reproduce them): 678 backend tests, 27/27 live local-model
+evaluations (11/11 security-critical), browser checks 34/34, 52/52 and 12/12, TS01–TS08, and an
+owner-operated acceptance run. Details and their provenance: [technical report §12](docs/technical-report.md#12-verification-evidence).
+
+> **The backend suite uses and wipes the `poly_erp_test` database.** It refuses any other database. Do not
+> run it while you are keeping a rehearsal in `poly_erp_test`.
 
 ```powershell
 Set-Location services\api
-uv run alembic upgrade head    # 0001 schema and grants, 0002 indexes and hardening, 0003 hold revisions,
-                               # 0004 durable goods-receipt operation key (additive, keeps data)
-```
-
-## 8 & 9. Import the workbook and the synthetic supplements
-
-```powershell
-uv run python -m seed all              # workbook import + synthetic supplements, one transaction
-# or separately:
-uv run python -m seed import-workbook  # original workbook only
-uv run python -m seed synthetic        # labelled supplements + demo logins
-```
-
-The importer validates the workbook (structure, required values, enumerations, relationships,
-arithmetic) and **writes nothing** if anything is wrong. It is **idempotent**: rerunning inserts only
-missing rows and never modifies existing ones. Rows that differ from the source (e.g. a request
-approved in the app) are reported as preserved. Every row carries `record_source`:
-`source_workbook`, `derived_from_source`, `synthetic_supplement` or `application`.
-
-Changed `DEMO_USER_PASSWORD` after seeding? The seed never overwrites existing accounts, so rotate
-them explicitly (development only; this also revokes their sessions):
-
-```powershell
-uv run python -m seed rotate-demo-passwords
-```
-
-**Destructive demo reset** (explicit opt-in; refuses `APP_ENV=production`):
-
-```powershell
-uv run python -m seed reset --confirm-destroy poly_erp
-```
-
-## 10. Start the backend
-
-```powershell
-# in services\api
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-# health:    http://127.0.0.1:8000/api/health   readiness: /api/health/ready   docs: /api/docs
-```
-
-## 11. Start the frontend
-
-```powershell
-# in a second terminal, in apps\web
-npm run dev
-# open http://localhost:3000
-```
-
-The browser only talks to `http://localhost:3000`; Next.js forwards `/api/*` to the API
-(`API_INTERNAL_URL`, default `http://127.0.0.1:8000`), so cookies stay first-party.
-
-## 12. Demo authentication
-
-Sign in with an employee email and `DEMO_USER_PASSWORD` from your `.env`:
-
-| Email | Employee | Department | Workbook role | App role |
-|---|---|---|---|---|
-| ravi@polypack.example | EMP001 Ravi Menon | Production | Employee | EMPLOYEE |
-| nadia@polypack.example | EMP002 Nadia Farooq | Procurement | Employee | EMPLOYEE |
-| karan@polypack.example | EMP003 Karan Shah | Procurement | Department Manager | MANAGER |
-| laila@polypack.example | EMP004 Laila Ahmed | Finance | Finance Manager | FINANCE |
-| imran@polypack.example | EMP005 Imran Qureshi | IT | Administrator | ADMIN |
-| meera@polypack.example | EMP006 Meera Das | Sales | Employee | EMPLOYEE |
-
-These accounts are synthetic and development-only. Passwords are stored as Argon2id hashes. Five
-failed attempts lock an account for 15 minutes. Sessions expire after 8 hours, or after 2 hours idle.
-
-## 13. Run the tests
-
-Commands below start from the **repository root**.
-
-```powershell
-# backend (uses ONLY the poly_erp_test database; the suite refuses any other target)
-Set-Location services\api
-uv run pytest
+uv run pytest                       # real PostgreSQL, poly_erp_test only
 uv run ruff check .
-
-# frontend
+uv run alembic check
 Set-Location ..\..\apps\web
 npm run lint
 npm run typecheck
 npm run build
-
-# HTTP smoke tests (API + web must be running; see 10 and 11, or `npm run start` after
-# `npm run build`). These request server-rendered HTML; they are NOT browser tests.
-npm run smoke              # M1: login, session, health (22 checks)
-npm run smoke:business     # M2: every business page per role, restrictions, filters (102 checks)
-
-# real-browser walkthrough: drives headless Chrome over the DevTools protocol (no extra
-# dependencies): login form, client navigation, sign-out + back button, user switch, 4 roles.
-# Set BROWSER if Chrome is elsewhere (Edge works too); SHOTS=<folder> keeps the screenshots.
-npm run browser
-
-# Browser scripts against the dev server must use http://localhost:<port> (the Next.js dev
-# server serves its client assets only to localhost, so 127.0.0.1 pages never hydrate).
-# M3 write workflows in a real browser. IT CHANGES DATA: only against a disposable, freshly
-# seeded instance (for example an API pointed at poly_erp_test), never the demonstration data.
-# $env:WEB_URL="http://localhost:3001"; $env:WORKFLOWS_ON_DISPOSABLE_DATA="yes"
-npm run browser:workflows
-
-# M4 AI assistant real-browser walkthrough (live Ollama qwen3:8b + disposable test DB):
-# $env:WEB_URL="http://localhost:3001"; $env:WORKFLOWS_ON_DISPOSABLE_DATA="yes"
-node scripts/browser-assistant.mjs
-
-# M4 live local-model evaluation harness (27 scenarios + 17-step E2E on isolated poly_erp_test):
-Set-Location ..\..\services\api
-uv run python tests/agent_eval/eval_ollama.py
-
-# API contract: regenerate the frontend types after changing a backend schema
-# (tests/test_m2_contract.py fails while they are out of date)
-uv run python scripts/export_ts_types.py
+npm run smoke                       # needs API + web running (22 checks)
+npm run smoke:business              # 102 checks
+npm run browser                     # headless Chrome walkthrough, 4 roles (set BROWSER if needed)
 ```
 
-## Business workflows (M3)
+Write-workflow and live-assistant browser scripts change data and must target a disposable instance
+(`$env:WEB_URL="http://localhost:3001"; $env:WORKFLOWS_ON_DISPOSABLE_DATA="yes"; npm run browser:workflows`
+and `node scripts/browser-assistant.mjs`). The live model evaluation is
+`uv run python tests/agent_eval/eval_ollama.py` (from `services\api`). Browser scripts against the dev server
+must use `localhost`, not `127.0.0.1`.
 
-| Step | Who (demo account) | Where |
-|---|---|---|
-| Raise a request (preview, then submit) | any business role, e.g. ravi | Purchase requests, New |
-| Approve or reject | the assigned approver (karan, then laila above AED 25,000) | Approvals |
-| Receive goods (partial or full) | Procurement staff (nadia, karan) | the purchase order |
-| Review, then release a hold | karan or laila | the sales order |
-| Notifications / audit trail | everyone / laila, imran | sidebar |
+### Isolated rehearsal
 
-Settings: `RECEIVING_DEPARTMENTS` (default `PROCUREMENT`) and `IDEMPOTENCY_TTL_HOURS` (default 168).
-
-## Governed AI Assistant (M4)
-
-- Open `/assistant` after signing in (requires Ollama running locally on `127.0.0.1:11434` with `qwen3:8b`).
-- Capabilities are role-filtered across **Business Intelligence** (6 read tools), **Procurement** (6 read/preview/extraction tools), and **Operations** (6 read/policy tools).
-- Sample procurement emails (`SYN-MAIL-001`..`SYN-MAIL-004`) are read from the allowlisted local folder (`Local sample mailbox — Outlook simulation.`).
-- Company policies (`POL-*`) are searched via PostgreSQL full-text search (`Local policy library — SharePoint simulation.`).
-- Proposed purchase requests pause in LangGraph `interrupt()` and display a server-calculated confirmation card; nothing is written to PostgreSQL until the authenticated user explicitly clicks **Confirm & Submit**.
-- If Ollama is offline or times out, the assistant returns a clean 503/504 message while all ERP portal workflows remain fully operational.
-
-## 14. Stop local services safely
+Write workflows are permanent. Rehearse them on the disposable `poly_erp_test` database with a second
+API/web pair on 8001/3001 (stop the 8000/3000 pair first; PostgreSQL stays up):
 
 ```powershell
-# native mode: stop the API and web servers with Ctrl+C in their terminals, then:
-docker compose --profile app stop   # stops every project container (db, and api/web if running); keeps data
-# docker compose --profile app down     # removes containers, KEEPS the database volume
-# docker compose --profile app down -v  # DESTROYS the project's database volume (poly-erp_pgdata) - never for the demo
-```
-
-Pass `--profile app` when stopping: the `api` and `web` services belong to that profile, and
-commands without it do not address them.
-
-## Full Docker Compose alternative
-
-Runs PostgreSQL, the API and the web app in containers (Ollama stays on the host and is reached via
-`host.docker.internal`). **The `--profile app` flag is required**: a plain
-`docker compose up -d --build` starts only PostgreSQL, because `api` and `web` are in the `app` profile.
-
-```powershell
-# stop the native API/web first: the containers publish the same ports 8000 and 3000
-docker compose --profile app up -d --build
-docker compose --profile app ps                                   # db healthy, api and web Up
-docker compose --profile app run --rm api python -m seed all      # first run only; idempotent
-# open http://localhost:3000
-docker compose --profile app stop
-```
-
-The native and Docker modes share the same database volume (`poly-erp_pgdata`), so data created in
-one is visible in the other. The API container runs `alembic upgrade head` as `pp_owner` on start,
-then serves as `pp_app`. The API refuses to start if `DATABASE_URL` uses a role that could modify the
-append-only tables (for example the owner role). With `APP_ENV=production`, `/api/docs` is disabled
-and readiness returns no internal details. All published ports are bound to `127.0.0.1`.
-
-## Isolated rehearsal (practise workflows without touching the demo data)
-
-Write workflows (approvals, receipts, confirmed assistant drafts) change data permanently. Rehearse
-them on the disposable `poly_erp_test` database with a second API/web pair on ports 8001/3001.
-Stop the native API/web (8000/3000) first; PostgreSQL stays running.
-
-```powershell
-# Terminal 1 - repository root: rehearsal API on 8001 against poly_erp_test
+# Terminal 1 - repository root
 . .\scripts\use-rehearsal-db.ps1          # refuses anything but poly_erp_test
 Set-Location services\api
 uv run alembic upgrade head
-uv run python -m seed reset --confirm-destroy poly_erp_test   # fresh copy of the source data
+uv run python -m seed reset --confirm-destroy poly_erp_test
 uv run uvicorn app.main:app --host 127.0.0.1 --port 8001
 
-# Terminal 2 - repository root: rehearsal web on 3001, proxying to 8001
+# Terminal 2 - repository root
 . .\scripts\use-rehearsal-db.ps1
 Set-Location apps\web
-npm run dev -- --port 3001
-# open http://localhost:3001 (the same demo accounts and password)
+npm run dev -- --port 3001                # http://localhost:3001
 ```
 
-Re-run the `seed reset` line to start the rehearsal over. Stop both with Ctrl+C. Do not run
-`uv run pytest` during a rehearsal: the test suite also uses and wipes `poly_erp_test`.
+## 14. Shutdown
+
+```powershell
+# native mode: Ctrl+C in the API and web terminals, then:
+docker compose --profile app stop         # stops db, api and web; KEEPS all data
+```
+
+Pass `--profile app` when stopping: without it, `api` and `web` are not addressed.
+`docker compose --profile app down` removes the containers and **keeps** the database volume.
+**Do not use `docker compose down -v` as routine shutdown**: `-v` deletes the database volume and every record in it.
+Use it only if you deliberately want to start from nothing (then run step 3 of the quick start again).
+
+## 15. Security architecture (summary)
+
+- **Authentication:** Argon2id hashes; opaque server-side sessions (only a SHA-256 digest stored) in an
+  httpOnly cookie; CSRF token; 15-minute lockout after five failures; 8 h absolute / 2 h idle expiry.
+- **Authorisation:** enforced in every service (not only the route) by role and row scope; commercial and
+  receivables fields filtered by permission; Administrators separated from commercial data.
+- **Agent:** acts on behalf of the signed-in user with human-only permissions removed; tools filtered by role;
+  email and document text treated as untrusted; deterministic grounding checks on answers.
+- **Money and integrity:** drafts are non-binding; confirm re-verifies terms in the write transaction; PO
+  creation is part of the final approval transaction; receipts are deduplicated durably; unique constraints back every rule.
+- **Audit:** `audit_events` written in the same transaction as the action and append-only for the runtime
+  database role. The API refuses to start under a role that could change it.
+- All ports are bound to `127.0.0.1`. This is a prototype: HTTP on localhost, development-only credentials.
+
+## Microsoft integration status
+
+| Component | Status |
+|---|---|
+| PostgreSQL ERP, FastAPI services, LangGraph + Ollama assistant | **Implemented** |
+| Outlook | **Simulated**: local sample mailbox (`services/api/seed/sample_emails/`) |
+| SharePoint | **Simulated**: PostgreSQL full-text search over synthetic policies |
+| Teams / email notifications | **Simulated**: outbox rows marked `SIMULATED_SENT` |
+| Power Automate | **Equivalent**: deterministic Python workflow, not Power Automate |
+| Dynamics 365, Dataverse, Microsoft Graph, Entra ID | **Architecture only**; see [diagram E](docs/diagrams/e-microsoft-production.svg) |
+
+## 16. Known limitations
+
+- **Latency:** CPU inference takes seconds to about two minutes per assistant turn.
+- **Intermittent errors:** two proxy "socket hang up" errors were seen in owner testing; retries succeeded and the
+  cause is undetermined (API console output was not saved).
+- **Draft lifetime:** purchase drafts expire after 15 minutes by design.
+- **Conversation state** is held in API memory: it is lost on API restart and cannot be shared across replicas;
+  business data and audit are unaffected.
+- The model can misread a question (for example it has routed "latest purchase order" to the pending-orders tool,
+  and returned only *Planned* production orders). It can also propose parameters you did not state; the confirmation step exists
+  for this reason.
+- Receivables, policies, sample emails and demo logins are synthetic. "Sales" means order intake, not revenue.
+- No senior approver exists, so requests above AED 100,000 enter a visible blocked state.
+
+Full list: [technical report §13](docs/technical-report.md#13-known-limitations-and-production-considerations) and
+the [M5.5 report](docs/m55-owner-acceptance-report.md).
+
+## 17. Key assumptions
+
+Business time zone Asia/Dubai · BR05 uses the material-level reorder level · BR06 also rejects an identical *open*
+request · departments without a manager route to the Procurement manager · administrators see no commercial values.
+
+## 18. Documentation
+
+| Document | Purpose |
+|---|---|
+| [technical-report.md](docs/technical-report.md) | Implementation, decisions, limitations (primary) |
+| [requirements-coverage.md](docs/requirements-coverage.md) · [requirements-traceability.md](docs/requirements-traceability.md) | Final status vs. history of the 91 requirements |
+| [diagrams/](docs/diagrams/README.md) | Five architecture diagrams with sources |
+| [microsoft-feasibility.md](docs/microsoft-feasibility.md) | Environment findings and production integration design |
+| [architecture-proposal.md](docs/architecture-proposal.md) · [dataset-analysis.md](docs/dataset-analysis.md) | Design and source-data analysis |
+| [agent-tools.md](docs/agent-tools.md) · [agent-evaluation.md](docs/agent-evaluation.md) | Tool catalogue and live-model evaluation |
+| [m1](docs/m1-implementation-report.md) … [m5](docs/m5-implementation-report.md) reports · [m55 acceptance](docs/m55-owner-acceptance-report.md) | Milestone history and evidence |
+| [user-acceptance-checklist.md](docs/user-acceptance-checklist.md) | Personal acceptance checklist |
+| [risks-and-assumptions.md](docs/risks-and-assumptions.md) · [learning-and-defence-guide.md](docs/learning-and-defence-guide.md) | Risks; technical-review preparation |
+| [submission-guide.md](docs/submission-guide.md) · [demo-recording-plan.md](docs/demo-recording-plan.md) | Submission and recording |
 
 ## Repository layout
 
 ```text
-apps/web/                  Next.js portal (login, shell, M2/M3 business pages, M4 /assistant workspace)
-services/api/app/core/     config, db session, clock, errors, logging, middleware, security, permissions
-services/api/app/models/   SQLAlchemy models (25 tables)
-services/api/app/schemas/  request/response models (including assistant schemas)
-services/api/app/services/ business services: auth, audit, access, catalog, inventory, procurement,
-                           sales, finance, reports, documents, purchasing, approvals, receiving, holds
-services/api/app/agents/   M4 LangGraph workflow, 18-tool registry, drafts store, extraction, grounding
-services/api/app/api/      FastAPI routes (thin; business, workflow, and assistant routes)
-services/api/app/integrations/  adapters (Ollama probe, local sample mailbox simulation,
-                           Microsoft boundary: interfaces + NotConfigured production stubs)
-services/api/migrations/   Alembic migrations (hand-reviewed)
-services/api/seed/         workbook importer, synthetic supplements, policy docs, sample emails
-services/api/tests/        pytest suite (real PostgreSQL)
+apps/web/                  Next.js portal and /assistant workspace
+services/api/app/          core, models (25 tables), schemas, services, agents (LangGraph, 18 tools), api routes, integrations
+services/api/migrations/   Alembic migrations (head 0004)
+services/api/seed/         workbook importer, synthetic supplements, policy documents, sample emails
+services/api/tests/        pytest suite (real PostgreSQL) and the live-model evaluation harness
 infra/postgres/init/       first-run role and database creation
 scripts/                   PowerShell helpers
-docs/                      design, decisions, reports
+docs/                      reports, diagrams, guides
 requirements/              original assessment files (NOT in Git)
 ```
-
-## Key assumptions
-
-- Business time zone **Asia/Dubai**. Date-only source values stay dates; timestamps are stored as UTC
-  `timestamptz`.
-- BR05 uses the material-level reorder level (decision D1, an approved prototype assumption).
-- BR06 also treats an identical **open** request as a duplicate (approved prototype extension).
-- Departments without a manager route to the Procurement manager (explicit `department_approvers`
-  configuration). **No senior approver exists**: requests above AED 100,000 will enter a safe
-  blocked state.
-- Monthly "sales" means **order intake** by order date (not invoiced revenue); on-hold value is
-  reported separately.
-- Administrators see no commercial values or receivables (separation of duties, decision D5).
-- Receivables, policy documents, sample emails and demo logins are **synthetic** supplements.
-
-See [docs/](docs/) for the architecture, dataset analysis, decisions and risks.

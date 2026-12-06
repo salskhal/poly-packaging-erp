@@ -2,6 +2,7 @@
 /requirements/*
 !/requirements/README.md
 *.pdf
+!docs/technical-report.pdf
 *.xlsx
 *.xls
 *.xlsm

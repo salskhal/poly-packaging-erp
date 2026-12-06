@@ -1,0 +1,36 @@
+%% D. End-to-end procurement sequence (SYN-MAIL-002 scenario)
+sequenceDiagram
+  autonumber
+  actor Emp as Employee
+  participant UI as Web portal /assistant
+  participant AG as LangGraph + qwen3:8b
+  participant TL as Typed tools
+  participant SV as Deterministic services
+  participant DB as PostgreSQL
+  actor Mgr as Manager (assigned)
+  actor Fin as Finance (assigned)
+
+  Emp->>UI: Chat request or "Extract & draft" for sample email
+  UI->>AG: message (authenticated, on behalf of user)
+  AG->>TL: extract_purchase_request_from_email
+  TL-->>AG: material, quantity, unit, vendor (schema-constrained, injection flagged)
+  AG->>TL: check_material_availability, get_vendor
+  TL->>SV: resolve vendor + material (server-side IDs)
+  SV->>DB: read stock, vendor status, inbound POs
+  DB-->>SV: authoritative data
+  SV-->>AG: facts + BR04 / BR06 / BR01-03 preview
+  AG->>TL: draft_purchase_request
+  TL-->>UI: non-binding draft card (AED 37,500, 2 approval levels)
+  Note over AG,UI: interrupt(): nothing written yet
+  Emp->>UI: explicit Confirm
+  UI->>SV: submit with confirmed terms
+  SV->>DB: one transaction: lock rows, verify terms, create PR + approval steps + notification + audit
+  SV-->>Emp: PR-2026-005 (Pending Manager Approval)
+  Mgr->>SV: approve in portal (human only)
+  SV->>DB: step 1 approved + audit
+  Fin->>SV: approve (value above AED 25,000)
+  SV->>DB: final approval + PO created in the same transaction + audit
+  SV-->>Emp: notification + outbox row (simulated email / Teams)
+  Note over SV,DB: Goods receipt (procurement clerk)
+  SV->>DB: one transaction: receipt, movement, balance +2,000 KG, PO status, audit (durable operation key)
+  SV-->>Emp: stock 520 to 2,520 KG visible in Inventory, audit trail complete

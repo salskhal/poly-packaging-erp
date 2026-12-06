@@ -1,0 +1,49 @@
+%% E. Proposed Microsoft production architecture (NOT implemented; see labels)
+flowchart LR
+  classDef actual fill:#e2f0d9,stroke:#38761d,color:#222
+  classDef sim fill:#eeeeee,stroke:#666,stroke-dasharray:4 3,color:#222
+  classDef prop fill:#fff2cc,stroke:#bf9000,color:#222
+
+  subgraph P["Prototype today (actual or simulated)"]
+    P1["PostgreSQL ERP + FastAPI services<br/>ACTUAL"]:::actual
+    P2["LangGraph + Ollama qwen3:8b + 18 tools<br/>ACTUAL"]:::actual
+    P3["Local mailbox / policy library / outbox<br/>SIMULATED"]:::sim
+    P4["Python approval workflow<br/>ACTUAL (Power Automate equivalent)"]:::actual
+  end
+
+  subgraph T["Proposed production target (architecture only)"]
+    ENT["Microsoft Entra ID<br/>OIDC sign-in, app roles"]:::prop
+    D365["Dynamics 365 SCM / Finance or Business Central<br/>system of record"]:::prop
+    DV["Dataverse<br/>tables, security roles, auditing"]:::prop
+    PA["Power Automate<br/>approvals over Dataverse"]:::prop
+    GR["Microsoft Graph API"]:::prop
+    OL["Outlook shared mailbox"]:::prop
+    SP["SharePoint policy library"]:::prop
+    TM["Microsoft Teams<br/>approval cards"]:::prop
+    API["Backend integration APIs<br/>FastAPI + ErpGateway / adapters<br/>idempotency, outbox, retry"]:::prop
+    AGT["Agentic AI service<br/>LangGraph tools; Azure OpenAI or local model"]:::prop
+    HUM["Human approval<br/>Teams / Approvals inbox"]:::prop
+    MON["Audit and monitoring<br/>Dataverse auditing, Azure Monitor, Key Vault"]:::prop
+  end
+
+  ENT --> API
+  AGT -- "typed tools, on behalf of user" --> API
+  API --> D365
+  D365 <--> DV
+  API --> DV
+  API --> GR
+  GR --> OL
+  GR --> SP
+  GR --> TM
+  DV --> PA
+  PA --> HUM
+  TM --> HUM
+  HUM -- "only humans decide" --> PA
+  PA --> DV
+  API --> MON
+  DV --> MON
+  AGT -. "no approval authority" .-> HUM
+  P1 -. "replaced by" .-> D365
+  P3 -. "replaced by" .-> GR
+  P4 -. "replaced by" .-> PA
+  P2 -. "carried over" .-> AGT

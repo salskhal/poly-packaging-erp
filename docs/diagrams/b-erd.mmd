@@ -1,0 +1,161 @@
+%% Not drawn: partial unique index uq_purchase_requests_open_duplicate (requester, vendor, material, quantity) over open requests;
+%% audit_events is append-only for the runtime role by DB grants (no UPDATE/DELETE).
+%% B. Entity relationship diagram (derived from the live schema, Alembic head 0004)
+erDiagram
+  DEPARTMENTS ||--o{ EMPLOYEES : "department_code"
+  EMPLOYEES ||--o| USER_ACCOUNTS : "employee_id (unique)"
+  USER_ACCOUNTS ||--o{ USER_SESSIONS : "user_id"
+  USER_ACCOUNTS ||--o{ IDEMPOTENCY_RECORDS : "user_id"
+  DEPARTMENTS ||--o{ DEPARTMENT_APPROVERS : "department_code"
+  EMPLOYEES ||--o{ DEPARTMENT_APPROVERS : "approver_employee_id"
+
+  CUSTOMERS ||--o{ PRODUCTS : "primary_customer_id"
+  VENDORS ||--o{ RAW_MATERIALS : "preferred_vendor_id"
+  CUSTOMERS ||--o{ SALES_ORDERS : "customer_id"
+  PRODUCTS ||--o{ SALES_ORDERS : "sku"
+  EMPLOYEES ||--o{ SALES_ORDERS : "hold_reviewed_by"
+  SALES_ORDERS ||--o{ PRODUCTION_ORDERS : "sales_order_id"
+  PRODUCTS ||--o{ PRODUCTION_ORDERS : "sku"
+  SALES_ORDERS ||--o{ CUSTOMER_INVOICES : "sales_order_id"
+  CUSTOMERS ||--o{ CUSTOMER_INVOICES : "customer_id"
+
+  EMPLOYEES ||--o{ PURCHASE_REQUESTS : "requester_id"
+  VENDORS ||--o{ PURCHASE_REQUESTS : "vendor_id"
+  RAW_MATERIALS ||--o{ PURCHASE_REQUESTS : "material_id"
+  PURCHASE_REQUESTS ||--o{ APPROVAL_STEPS : "pr_id"
+  EMPLOYEES ||--o{ APPROVAL_STEPS : "approver_id"
+  PURCHASE_REQUESTS ||--o| PURCHASE_ORDERS : "purchase_request_id (unique)"
+  VENDORS ||--o{ PURCHASE_ORDERS : "vendor_id"
+  RAW_MATERIALS ||--o{ PURCHASE_ORDERS : "material_id"
+  PURCHASE_ORDERS ||--o{ GOODS_RECEIPTS : "po_id"
+  INVENTORY_BALANCES ||--o{ GOODS_RECEIPTS : "inventory_id"
+  EMPLOYEES ||--o{ GOODS_RECEIPTS : "received_by"
+  RAW_MATERIALS ||--o{ INVENTORY_BALANCES : "material_id"
+  PRODUCTS ||--o{ INVENTORY_BALANCES : "sku"
+  INVENTORY_BALANCES ||--o{ INVENTORY_MOVEMENTS : "inventory_id"
+  GOODS_RECEIPTS ||--o| INVENTORY_MOVEMENTS : "goods_receipt_id (unique)"
+
+  EMPLOYEES ||--o{ AUDIT_EVENTS : "actor / on_behalf_of"
+  EMPLOYEES ||--o{ NOTIFICATIONS : "recipient_employee_id"
+  DOCUMENTS ||--o{ DOCUMENT_CHUNKS : "doc_id"
+
+  EMPLOYEES {
+    string employee_id PK
+    string email UK
+    string department_code FK
+  }
+  USER_ACCOUNTS {
+    string username UK
+    string employee_id FK, UK
+    string app_role
+  }
+  CUSTOMERS {
+    string customer_id PK
+    string name UK
+  }
+  VENDORS {
+    string vendor_id PK
+    string status "Active or Inactive"
+    int lead_time_days
+  }
+  PRODUCTS {
+    string sku PK
+    string primary_customer_id FK
+  }
+  RAW_MATERIALS {
+    string material_id PK
+    string preferred_vendor_id FK
+    numeric reorder_level
+  }
+  INVENTORY_BALANCES {
+    string inventory_id PK
+    string material_id FK "check: exactly one of material_id or sku"
+    string sku FK
+    numeric on_hand_qty "check on_hand >= 0"
+    string unit
+  }
+  INVENTORY_MOVEMENTS {
+    uuid movement_id PK
+    numeric quantity_delta
+    numeric balance_after
+    string movement_type
+  }
+  PURCHASE_REQUESTS {
+    string pr_id PK
+    string status
+    numeric total_value_aed "server computed"
+    string source_channel
+    string created_by_actor_type
+    string source_approver_id FK
+  }
+  APPROVAL_STEPS {
+    uuid step_id PK
+    int sequence "UK with pr_id"
+    string approval_level
+    string status
+  }
+  PURCHASE_ORDERS {
+    string po_id PK
+    string purchase_request_id FK, UK
+    string status
+    date expected_delivery
+  }
+  GOODS_RECEIPTS {
+    string receipt_id PK
+    numeric quantity
+    string operation_key "UK po, user, key"
+  }
+  SALES_ORDERS {
+    string so_id PK
+    string status
+    int hold_revision
+  }
+  PRODUCTION_ORDERS {
+    string mo_id PK
+    string status
+  }
+  CUSTOMER_INVOICES {
+    string invoice_id PK
+    numeric amount_aed
+    string record_source "synthetic"
+  }
+  AUDIT_EVENTS {
+    uuid event_id PK
+    string actor_type "human, agent_tool, system"
+    string outcome
+  }
+  IDEMPOTENCY_RECORDS {
+    string idempotency_key
+    string request_hash
+  }
+  APPROVAL_POLICIES {
+    string approval_level UK
+    numeric threshold_exclusive_aed
+  }
+  OUTBOUND_MESSAGES {
+    string message_id PK
+    string channel
+    string status "SIMULATED_SENT"
+  }
+  NOTIFICATIONS {
+    string recipient_employee_id FK
+  }
+  DEPARTMENTS {
+    string department_code PK
+    string name UK
+  }
+  DOCUMENTS {
+    string doc_id PK
+    string classification
+    string doc_type
+  }
+  DOCUMENT_CHUNKS {
+    int chunk_index "UK with doc_id"
+  }
+  DEPARTMENT_APPROVERS {
+    string department_code FK
+    string approver_employee_id FK
+  }
+  USER_SESSIONS {
+    string token_hash UK
+  }

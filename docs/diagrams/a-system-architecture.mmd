@@ -1,0 +1,58 @@
+%% A. Implemented system architecture (as built, local prototype)
+flowchart LR
+  classDef ai fill:#fde7c8,stroke:#b45f06,color:#222
+  classDef det fill:#dbe9f6,stroke:#1f5f99,color:#222
+  classDef data fill:#e2f0d9,stroke:#38761d,color:#222
+  classDef sim fill:#eeeeee,stroke:#666,stroke-dasharray:4 3,color:#222
+  classDef user fill:#fff,stroke:#333,color:#222
+
+  U["Business users<br/>Employee · Manager · Finance · Administrator"]:::user
+
+  subgraph B1["Browser (untrusted)"]
+    WEB["Next.js 16 portal + /assistant UI<br/>role-aware navigation is cosmetic"]:::det
+  end
+
+  subgraph B2["Application trust boundary — FastAPI (Python 3.12)"]
+    AUTH["Authentication<br/>Argon2id · opaque server-side sessions<br/>httpOnly cookie · CSRF token"]:::det
+    RBAC["RBAC + row scoping<br/>checked in every service"]:::det
+    subgraph AIX["AI-driven execution (non-deterministic)"]
+      LG["LangGraph StateGraph<br/>interrupt() confirmation"]:::ai
+      TOOLS["18 typed, role-filtered tools<br/>no approve / PO / receipt / SQL tools"]:::ai
+      GR["Grounding guard<br/>numbers · IDs · currency"]:::ai
+    end
+    subgraph DX["Deterministic business execution"]
+      SVC["Business services<br/>purchasing · approvals · receiving · holds<br/>BR01–BR07, idempotency, row locks"]:::det
+      AUD["Audit writer<br/>same transaction"]:::det
+    end
+  end
+
+  subgraph B3["Local model boundary (host, no cloud)"]
+    OLL["Ollama + qwen3:8b<br/>127.0.0.1:11434, CPU"]:::ai
+  end
+
+  subgraph B4["Data boundary"]
+    PG[("PostgreSQL 16<br/>25 tables · constraints<br/>append-only audit_events")]:::data
+  end
+
+  subgraph SIM["Local simulations of Microsoft services"]
+    MBX["Local sample mailbox<br/>(Outlook simulation)"]:::sim
+    POL["Local policy library, PostgreSQL FTS<br/>(SharePoint simulation)"]:::sim
+    OUT["Notification outbox<br/>SIMULATED_SENT (Teams / email)"]:::sim
+  end
+
+  U --> WEB
+  WEB -- "same-origin /api/* proxy" --> AUTH --> RBAC
+  RBAC --> SVC
+  RBAC -- "user context" --> LG
+  LG <--> OLL
+  LG --> TOOLS
+  TOOLS -- "read tools, on behalf of user" --> SVC
+  TOOLS --> MBX
+  TOOLS --> POL
+  LG --> GR
+  LG -. "human Confirm click only" .-> SVC
+  SVC --> PG
+  SVC --> AUD --> PG
+  SVC --> OUT
+  OUT --> PG
+  POL --> PG

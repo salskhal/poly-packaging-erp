@@ -256,9 +256,17 @@ class GoodsReceipt(RecordSourceMixin, Base):
     __table_args__ = (
         CheckConstraint("quantity > 0", name="quantity_positive"),
         record_source_check(),
+        # Durable deduplication (risk R21): the client operation id of an
+        # application receipt is kept for the life of the receipt, so a retry
+        # cannot post twice even after its idempotency record has expired.
+        # Scoped per clerk, like idempotency keys themselves (keys are per user).
+        UniqueConstraint("po_id", "received_by", "operation_key",
+                         name="uq_goods_receipts_po_operation_key"),
     )
 
     receipt_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    # Idempotency-Key of the posting request; NULL only for imported history.
+    operation_key: Mapped[str | None] = mapped_column(String(100))
     po_id: Mapped[str] = mapped_column(
         ForeignKey("purchase_orders.po_id"), nullable=False, index=True
     )

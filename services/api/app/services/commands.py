@@ -135,6 +135,11 @@ def _translate_integrity(exc: IntegrityError) -> BusinessError | None:
                              audit_details={"basis": "database_constraint"})
     if name == "uq_purchase_orders_purchase_request_id":
         return BusinessError("PURCHASE_ORDER_EXISTS", "A purchase order already exists")
+    if name == "uq_goods_receipts_po_operation_key":
+        return BusinessError("RECEIPT_ALREADY_POSTED",
+                             "This goods receipt was already posted; it was not posted again",
+                             audit_action="goods_receipt.duplicate_prevented",
+                             audit_details={"basis": "database_constraint"})
     return None
 
 

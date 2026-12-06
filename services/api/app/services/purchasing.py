@@ -9,6 +9,7 @@ boundary the M4 assistant will call.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
@@ -42,6 +43,43 @@ DUPLICATE_WINDOW = timedelta(hours=24)
 MAX_QUANTITY = Decimal("99999999999.999")  # NUMERIC(14,3)
 MAX_TOTAL = Decimal("999999999999.99")  # NUMERIC(14,2)
 CENT = Decimal("0.01")
+
+
+@dataclass(frozen=True)
+class ConfirmedTerms:
+    """The financial and routing terms a person explicitly confirmed (assistant drafts).
+
+    ``submit`` re-derives every value inside its writing transaction, with the
+    material, vendor and approver rows locked. When terms are given, the request
+    is written only if those locked values still equal what was confirmed, so a
+    price, vendor-status or routing change between the confirmation check and the
+    write can never produce a request on terms nobody approved.
+    """
+
+    unit_cost_aed: Decimal
+    total_value_aed: Decimal
+    vendor_id: str
+    vendor_status: str
+    stages: tuple[tuple[str, str | None], ...]  # (approval level, approver id)
+
+    @classmethod
+    def from_preview(cls, preview: PurchaseRequestPreview) -> ConfirmedTerms:
+        if (preview.unit_cost_aed is None or preview.total_value_aed is None
+                or preview.vendor is None or preview.vendor.status is None):
+            raise ValueError("a confirmable preview carries cost, total and vendor status")
+        return cls(
+            unit_cost_aed=preview.unit_cost_aed, total_value_aed=preview.total_value_aed,
+            vendor_id=preview.vendor.id, vendor_status=preview.vendor.status,
+            stages=tuple((s.approval_level, s.approver.id if s.approver else None)
+                         for s in preview.approval_stages))
+
+    def differences(self, ev: _Evaluation) -> list[str]:
+        assert ev.vendor is not None
+        found = {
+            "unit_cost_aed": ev.unit_cost, "total_value_aed": ev.total,
+            "vendor_id": ev.vendor.vendor_id, "vendor_status": ev.vendor.status,
+            "stages": tuple((s.level, s.approver_id) for s in ev.stages)}
+        return [name for name, value in found.items() if getattr(self, name) != value]
 
 
 def money(quantity: Decimal, unit_cost: Decimal) -> Decimal:
@@ -219,8 +257,11 @@ def _result(db: Session, pr: PurchaseRequest,
 
 def submit(db: Session, ctx: AuthContext, data: PurchaseRequestInput, *, key: str | None,
            time: BusinessTime, tz: ZoneInfo, ttl_hours: int,
-           channel: str = "web") -> tuple[PurchaseRequestResult, bool]:
-    """``channel`` and the actor type come from the calling server code."""
+           channel: str = "web",
+           confirmed_terms: ConfirmedTerms | None = None) -> tuple[PurchaseRequestResult, bool]:
+    """``channel`` and the actor type come from the calling server code.
+    ``confirmed_terms``: refuse (``CONFIRMED_TERMS_CHANGED``) unless the values
+    computed under lock equal the terms the person confirmed."""
     if channel not in PR_CHANNELS or channel == "source_import":
         raise ValueError(f"unsupported initiation channel {channel!r}")
     resource = "purchase_requests.create"
@@ -248,6 +289,18 @@ def submit(db: Session, ctx: AuthContext, data: PurchaseRequestInput, *, key: st
                 entity_type="purchase_request",
                 entity_id=duplicate.pr_id if duplicate else None)
         assert ev.material and ev.vendor and ev.total is not None and ev.unit_cost is not None
+        if confirmed_terms is not None:
+            changed = confirmed_terms.differences(ev)
+            if changed:
+                raise BusinessError(
+                    "CONFIRMED_TERMS_CHANGED",
+                    "The price, vendor status or approval routing changed after you confirmed "
+                    "this draft. Nothing was submitted; prepare a fresh draft and review it.",
+                    status_code=409, details={"changed": changed},
+                    audit_action="purchase_request.confirmed_terms_changed",
+                    audit_details={"changed": changed, "material_id": data.material_id,
+                                   "vendor_id": data.vendor_id},
+                    entity_type="purchase_request")
         blocked = [s for s in ev.stages if s.approver_id is None]
         status = "Approval Blocked" if blocked else routing.LEVEL_STATUS[ev.stages[0].level]
         reason = "; ".join(s.blocked_reason or "" for s in blocked) or None

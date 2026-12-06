@@ -284,6 +284,7 @@ export function AssistantWorkspace({
           );
         } else if (
           err.code === "DRAFT_STALE" ||
+          err.code === "CONFIRMED_TERMS_CHANGED" ||
           err.code === "VENDOR_INACTIVE" ||
           err.code === "DUPLICATE_SUSPECTED"
         ) {
@@ -397,7 +398,7 @@ export function AssistantWorkspace({
                       disabled={sending || Boolean(confirmingId)}
                       onClick={() =>
                         void sendPrompt(
-                          `Extract the purchase request from sample email ${mail.message_id} and prepare a validated draft if all details are valid.`,
+                          `Extract the purchase request from sample email ${mail.message_id} and prepare a validated purchase request draft. A draft is non-binding; I will review and confirm it myself.`,
                           mail.message_id,
                         )
                       }

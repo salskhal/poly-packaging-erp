@@ -52,6 +52,9 @@ from app.services import access, audit, documents, purchasing
 from app.services.auth import AuthContext
 from app.services.commands import BusinessError, BusinessTime
 
+# Refusals of purchasing.submit that say "try again", not "these terms are no longer valid".
+RETRYABLE_SUBMIT_CODES = frozenset({"CONCURRENT_MODIFICATION", "REQUEST_IN_PROGRESS"})
+
 
 def _get_owned_or_404(
     db: Session,
@@ -663,8 +666,11 @@ def confirm_draft(
                     runtime=rt,
                     llm=model,
                 )
-            except BusinessError:
-                draft.status = "stale"
+            except BusinessError as exc:
+                # A transient refusal (lock timeout, a concurrent identical request) changes
+                # nothing: the draft stays confirmable. Any other refusal invalidates it.
+                if exc.code not in RETRYABLE_SUBMIT_CODES:
+                    draft.status = "stale"
                 raise
 
             outcome = state.get("submission_outcome") or {}

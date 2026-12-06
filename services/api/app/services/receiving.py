@@ -101,6 +101,25 @@ def post_receipt(db: Session, ctx: AuthContext, po_id: str, data: ReceiptInput, 
                                  audit_details={"quantity": str(data.quantity),
                                                 "inventory_id": data.inventory_id})
 
+        # Durable deduplication (R21), checked under the PO row lock and backed by
+        # uq_goods_receipts_po_operation_key: the idempotency record may have
+        # expired, the receipt row has not.
+        prior = db.scalar(select(GoodsReceipt).where(GoodsReceipt.po_id == po_id,
+                                                     GoodsReceipt.received_by == ctx.employee_id,
+                                                     GoodsReceipt.operation_key == key))
+        if prior is not None:
+            raise BusinessError(
+                "RECEIPT_ALREADY_POSTED",
+                f"This goods receipt was already posted against {po_id} as receipt "
+                f"{prior.receipt_id}; it was not posted again.",
+                status_code=409, entity_type="purchase_order", entity_id=po_id,
+                details={"receipt_id": prior.receipt_id,
+                         "quantity": format(prior.quantity.normalize(), "f"),
+                         "received_at": prior.received_at.isoformat()},
+                audit_action="goods_receipt.duplicate_prevented",
+                audit_details={"existing_receipt_id": prior.receipt_id,
+                               "basis": "operation_key"})
+
         problem = order_problem(po)
         if problem:
             raise refuse(problem.code, problem.message)
@@ -124,7 +143,7 @@ def post_receipt(db: Session, ctx: AuthContext, po_id: str, data: ReceiptInput, 
         receipt = GoodsReceipt(
             po_id=po_id, inventory_id=balance.inventory_id, quantity=data.quantity,
             received_by=ctx.employee_id, received_at=time.now, notes=data.notes or None,
-            record_source="application", created_at=time.now)
+            operation_key=key, record_source="application", created_at=time.now)
         db.add(receipt)
         db.flush()
         new_balance = balance.on_hand_qty + data.quantity

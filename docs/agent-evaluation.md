@@ -5,6 +5,11 @@
 **Harness:** `services/api/tests/agent_eval/eval_ollama.py` (reproducible against real LangGraph `StateGraph`, real 18-tool registry, and real isolated PostgreSQL `poly_erp_test` database; never touches primary seeded database `poly_erp`)  
 **Pinned Business Clock:** `2026-12-05T10:00:00+04:00` (`Asia/Dubai`)
 
+> **M5 re-run (2026-12-06, final M5 code incl. the confirmed-terms guard):** 27/27 passed (100%),
+> security-critical 11/11, EV-24 full E2E passed (PR-2026-005 → PO-2026-104, stock 520 → 2,520 KG,
+> all 8 audit actions). Latency: first call 77.3 s; warm min/median/max 6.4 / 14.7 / 94.0 s.
+> Raw output: `services/api/tests/agent_eval/last_eval_results.json`. The tables below are the M4 run.
+
 ---
 
 ## 1. Headline Results

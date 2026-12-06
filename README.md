@@ -4,14 +4,15 @@ A PostgreSQL-backed ERP prototype for Poly Packaging (the fallback the assessmen
 Dynamics 365 environment is available), with a FastAPI backend, a Next.js portal, and a governed
 local-LLM assistant (LangGraph + Ollama `qwen3:8b`).
 
-> **Status: M4 (governed agentic AI assistant).** On top of the schema, importer, authentication
-> (M1), role-scoped reads and reports (M2), and transactional procurement/approval/receipt/hold
-> workflows (M3), the portal now includes the **AI Assistant** (`/assistant`) powered by LangGraph
-> (`StateGraph`, `InMemorySaver`, `interrupt()`) and local Ollama `qwen3:8b` across 18 role-filtered
-> typed tools in three logical capability groups (Business Intelligence, Procurement, Operations).
-> Purchase requests proposed from chat or the local sample mailbox require explicit human confirmation
-> before submission; financial approvals, PO creation, goods receipts, and hold releases remain
-> strictly human-only in the ERP portal.
+> **Status: M5 (integration and hardening).** On top of the schema, importer, authentication
+> (M1), role-scoped reads and reports (M2), transactional procurement/approval/receipt/hold
+> workflows (M3) and the governed **AI Assistant** (`/assistant`, M4: LangGraph `StateGraph`,
+> `InMemorySaver`, `interrupt()`, local Ollama `qwen3:8b`, 18 role-filtered typed tools in three
+> capability groups), M5 adds durable goods-receipt deduplication, transaction-level protection of
+> the financial terms a person confirms on an assistant draft, explicit Microsoft integration
+> boundaries, and the official TS01–TS08 acceptance suite. Purchase requests proposed from chat or
+> the local sample mailbox require explicit human confirmation; financial approvals, PO creation,
+> goods receipts and hold releases remain strictly human-only in the ERP portal.
 >
 > **Integration status disclosure:** PostgreSQL ERP, FastAPI, Next.js, LangGraph orchestration, and
 > local Ollama `qwen3:8b` are implemented and functional. Outlook is **Local sample mailbox — Outlook
@@ -20,7 +21,9 @@ local-LLM assistant (LangGraph + Ollama `qwen3:8b`).
 > are **simulated** outbox rows. Power Automate is represented by deterministic Python workflow
 > services. Dynamics 365, Dataverse, Microsoft Graph, and Entra ID remain architecture-only.
 >
-> See [docs/m4-implementation-report.md](docs/m4-implementation-report.md),
+> See [docs/m5-implementation-report.md](docs/m5-implementation-report.md),
+> [docs/user-acceptance-checklist.md](docs/user-acceptance-checklist.md),
+> [docs/m4-implementation-report.md](docs/m4-implementation-report.md),
 > [docs/agent-tools.md](docs/agent-tools.md), [docs/agent-evaluation.md](docs/agent-evaluation.md),
 > [docs/m3-implementation-report.md](docs/m3-implementation-report.md),
 > [docs/m2-implementation-report.md](docs/m2-implementation-report.md), and
@@ -91,7 +94,8 @@ Set-Location ..\..
 
 ```powershell
 Set-Location services\api
-uv run alembic upgrade head    # 0001 schema and grants, 0002 indexes and hardening, 0003 hold revisions
+uv run alembic upgrade head    # 0001 schema and grants, 0002 indexes and hardening, 0003 hold revisions,
+                               # 0004 durable goods-receipt operation key (additive, keeps data)
 ```
 
 ## 8 & 9. Import the workbook and the synthetic supplements
@@ -183,13 +187,15 @@ npm run smoke:business     # M2: every business page per role, restrictions, fil
 # Set BROWSER if Chrome is elsewhere (Edge works too); SHOTS=<folder> keeps the screenshots.
 npm run browser
 
+# Browser scripts against the dev server must use http://localhost:<port> (the Next.js dev
+# server serves its client assets only to localhost, so 127.0.0.1 pages never hydrate).
 # M3 write workflows in a real browser. IT CHANGES DATA: only against a disposable, freshly
 # seeded instance (for example an API pointed at poly_erp_test), never the demonstration data.
-# $env:WEB_URL="http://127.0.0.1:3001"; $env:WORKFLOWS_ON_DISPOSABLE_DATA="yes"
+# $env:WEB_URL="http://localhost:3001"; $env:WORKFLOWS_ON_DISPOSABLE_DATA="yes"
 npm run browser:workflows
 
 # M4 AI assistant real-browser walkthrough (live Ollama qwen3:8b + disposable test DB):
-# $env:WEB_URL="http://127.0.0.1:3001"; $env:WORKFLOWS_ON_DISPOSABLE_DATA="yes"
+# $env:WEB_URL="http://localhost:3001"; $env:WORKFLOWS_ON_DISPOSABLE_DATA="yes"
 node scripts/browser-assistant.mjs
 
 # M4 live local-model evaluation harness (27 scenarios + 17-step E2E on isolated poly_erp_test):
@@ -225,28 +231,59 @@ Settings: `RECEIVING_DEPARTMENTS` (default `PROCUREMENT`) and `IDEMPOTENCY_TTL_H
 ## 14. Stop local services safely
 
 ```powershell
-# stop the native API / web servers with Ctrl+C in their terminals, then:
-docker compose stop            # stops containers, keeps the database volume
-# docker compose down          # removes containers, keeps the volume
-# docker compose down -v       # DESTROYS the project's database volume (poly-erp_pgdata only)
+# native mode: stop the API and web servers with Ctrl+C in their terminals, then:
+docker compose --profile app stop   # stops every project container (db, and api/web if running); keeps data
+# docker compose --profile app down     # removes containers, KEEPS the database volume
+# docker compose --profile app down -v  # DESTROYS the project's database volume (poly-erp_pgdata) - never for the demo
 ```
+
+Pass `--profile app` when stopping: the `api` and `web` services belong to that profile, and
+commands without it do not address them.
 
 ## Full Docker Compose alternative
 
 Runs PostgreSQL, the API and the web app in containers (Ollama stays on the host and is reached via
-`host.docker.internal`):
+`host.docker.internal`). **The `--profile app` flag is required**: a plain
+`docker compose up -d --build` starts only PostgreSQL, because `api` and `web` are in the `app` profile.
 
 ```powershell
+# stop the native API/web first: the containers publish the same ports 8000 and 3000
 docker compose --profile app up -d --build
-docker compose --profile app run --rm api python -m seed all   # workbook mounted read-only from .\requirements
+docker compose --profile app ps                                   # db healthy, api and web Up
+docker compose --profile app run --rm api python -m seed all      # first run only; idempotent
 # open http://localhost:3000
 docker compose --profile app stop
 ```
 
-The API container runs `alembic upgrade head` as `pp_owner` on start, then serves as `pp_app`.
-The API refuses to start if `DATABASE_URL` uses a role that could modify the append-only tables
-(for example the owner role). With `APP_ENV=production`, `/api/docs` is disabled and readiness
-returns no internal details. All published ports are bound to `127.0.0.1`.
+The native and Docker modes share the same database volume (`poly-erp_pgdata`), so data created in
+one is visible in the other. The API container runs `alembic upgrade head` as `pp_owner` on start,
+then serves as `pp_app`. The API refuses to start if `DATABASE_URL` uses a role that could modify the
+append-only tables (for example the owner role). With `APP_ENV=production`, `/api/docs` is disabled
+and readiness returns no internal details. All published ports are bound to `127.0.0.1`.
+
+## Isolated rehearsal (practise workflows without touching the demo data)
+
+Write workflows (approvals, receipts, confirmed assistant drafts) change data permanently. Rehearse
+them on the disposable `poly_erp_test` database with a second API/web pair on ports 8001/3001.
+Stop the native API/web (8000/3000) first; PostgreSQL stays running.
+
+```powershell
+# Terminal 1 - repository root: rehearsal API on 8001 against poly_erp_test
+. .\scripts\use-rehearsal-db.ps1          # refuses anything but poly_erp_test
+Set-Location services\api
+uv run alembic upgrade head
+uv run python -m seed reset --confirm-destroy poly_erp_test   # fresh copy of the source data
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8001
+
+# Terminal 2 - repository root: rehearsal web on 3001, proxying to 8001
+. .\scripts\use-rehearsal-db.ps1
+Set-Location apps\web
+npm run dev -- --port 3001
+# open http://localhost:3001 (the same demo accounts and password)
+```
+
+Re-run the `seed reset` line to start the rehearsal over. Stop both with Ctrl+C. Do not run
+`uv run pytest` during a rehearsal: the test suite also uses and wipes `poly_erp_test`.
 
 ## Repository layout
 
@@ -259,7 +296,8 @@ services/api/app/services/ business services: auth, audit, access, catalog, inve
                            sales, finance, reports, documents, purchasing, approvals, receiving, holds
 services/api/app/agents/   M4 LangGraph workflow, 18-tool registry, drafts store, extraction, grounding
 services/api/app/api/      FastAPI routes (thin; business, workflow, and assistant routes)
-services/api/app/integrations/  adapters (Ollama probe, local sample mailbox simulation)
+services/api/app/integrations/  adapters (Ollama probe, local sample mailbox simulation,
+                           Microsoft boundary: interfaces + NotConfigured production stubs)
 services/api/migrations/   Alembic migrations (hand-reviewed)
 services/api/seed/         workbook importer, synthetic supplements, policy docs, sample emails
 services/api/tests/        pytest suite (real PostgreSQL)

@@ -92,7 +92,8 @@ async function clickLink(label) {
 }
 async function login(username) {
   await goto("/login");
-  await waitFor("document.querySelector('input[name=username]')");
+  // the submit button is enabled only once React has attached the form handler
+  await waitFor("!!document.querySelector('form button[type=submit][data-ready=true]:not([disabled])')");
   await evaluate(`(() => {
     document.querySelector('input[name=username]').value = ${JSON.stringify(username)};
     document.querySelector('input[name=password]').value = ${JSON.stringify(PASSWORD)};

@@ -23,7 +23,7 @@
 |---|---|---|---|
 | Dynamics 365 / Dataverse | **Replaced by local implementation** | PostgreSQL schema + FastAPI services implement the ERP entities and workflows | D365 Supply Chain Management (F&O) or Business Central; or Dataverse custom tables for a Power Apps–based solution |
 | `ErpGateway` interface | **Planned (Postgres adapter only)** | All services call the gateway/repositories | `DataverseGateway` / `FnoODataGateway`: **architecture only** |
-| Microsoft Graph | **Architecture only** | Adapter interfaces + documented calls | Entra app registration, least-privilege permissions |
+| Microsoft Graph | **Architecture only** | Typed interfaces + production stubs in `app/integrations/microsoft.py` (M5): every Graph/Teams/Dataverse method raises `503 INTEGRATION_NOT_CONFIGURED`, never fakes success; tested | Entra app registration, least-privilege permissions |
 | Outlook | **Simulated (functional local adapter — M4)** | `app/integrations/mailbox.py` (**Local sample mailbox — Outlook simulation.**) reads allowlisted synthetic sample emails from `seed/sample_emails/` | Graph `GET /users/{mailbox}/mailFolders/inbox/messages/delta` + change notifications |
 | SharePoint | **Simulated (functional local adapter — M4)** | `app/services/documents.py` (**Local policy library — SharePoint simulation.**) searches synthetic policy docs in `seed/documents/` via PostgreSQL FTS with classification filtering | Graph driveItem listing/search on a policy library |
 | Microsoft Teams | **Simulated (M3)** | `outbound_messages` row with an Adaptive Card payload, status `SIMULATED_SENT` | Teams Workflows webhook or Graph chat message / bot |

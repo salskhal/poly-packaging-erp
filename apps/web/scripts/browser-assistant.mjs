@@ -3,7 +3,7 @@
 // IT CHANGES DATA: run ONLY against a disposable test database, never the primary DB.
 //
 // Usage:
-//   WORKFLOWS_ON_DISPOSABLE_DATA=yes WEB_URL=http://127.0.0.1:3001 \
+//   WORKFLOWS_ON_DISPOSABLE_DATA=yes WEB_URL=http://localhost:3001 \
 //   SHOTS=<dir> node scripts/browser-assistant.mjs
 
 import { spawn } from "node:child_process";
@@ -122,6 +122,7 @@ async function clickTestId(testid) {
 async function signIn(email) {
   await send("Network.clearBrowserCookies");
   await goto("/login", "sign in");
+  await waitFor("!!document.querySelector('form button[type=submit][data-ready=true]:not([disabled])')", 20000);
   await fill("input[name=username]", email);
   await fill("input[name=password]", PASSWORD);
   await evaluate(`(() => { ${VISIBLE} vis("button[type=submit]").click(); })()`);
@@ -131,6 +132,9 @@ async function signIn(email) {
 try {
   await send("Page.enable");
   await send("Runtime.enable");
+  // Desktop viewport: since M4.1 the Mailbox & Policies inspector is inline only at >= 1024 px
+  // (smaller screens open it as a sheet), and headless Chrome defaults to 800x600.
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Network.enable");
 
   // 1. Employee Ravi signs in and opens /assistant.

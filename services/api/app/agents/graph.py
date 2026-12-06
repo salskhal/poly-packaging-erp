@@ -417,6 +417,9 @@ def _submit_draft_node(state: AgentState) -> dict[str, Any]:
         tz=rt.settings.tz,
         ttl_hours=rt.settings.idempotency_ttl_hours,
         channel=draft.source_channel,
+        # Transaction-level guard: the PR is written only on the exact terms the
+        # person confirmed, re-derived under row locks inside the write.
+        confirmed_terms=purchasing.ConfirmedTerms.from_preview(draft.preview),
     )
     draft.status = "confirmed"
     draft.submitted_result = result

@@ -2,7 +2,7 @@
 // Chrome DevTools Protocol). Every write goes through the UI to the real API and
 // database. IT CHANGES DATA: run it only against a disposable, freshly seeded
 // instance, never the primary demonstration database.
-//   WORKFLOWS_ON_DISPOSABLE_DATA=yes WEB_URL=http://127.0.0.1:3001 \
+//   WORKFLOWS_ON_DISPOSABLE_DATA=yes WEB_URL=http://localhost:3001 \
 //   SHOTS=<dir for screenshots> node scripts/browser-workflows.mjs
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";

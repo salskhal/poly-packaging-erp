@@ -285,7 +285,7 @@ def _restore_dataset_after_transactions(request, owner_engine):  # type: ignore[
     """Modules that committed business transactions leave a pristine dataset behind."""
     yield
     name = request.module.__name__.rsplit(".", 1)[-1]
-    if name.startswith(("test_m3", "test_m4")):
+    if name.startswith(("test_m3", "test_m4", "test_m5", "test_acceptance")):
         from app.agents.drafts import get_assistant_store
         from tests.m3 import reset
 

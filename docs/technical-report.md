@@ -212,7 +212,7 @@ the completed owner rehearsal.
 | Mutation check | R24 guard removed → tests fail | M5 report §3 |
 
 M6 added no new automated test runs. The fresh-clone rehearsal results are in the
-[submission guide](submission-guide.md#fresh-clone-rehearsal).
+[submission guide](submission-guide.md#4-fresh-clone-rehearsal).
 
 ## 13. Known limitations and production considerations
 

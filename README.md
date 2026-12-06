@@ -13,7 +13,7 @@ anything. Built for the *Dynamics 365 & Agentic AI Engineer* assessment under a 
 | Technical report (start here) | [docs/technical-report.md](docs/technical-report.md) ([PDF](docs/technical-report.pdf)) |
 | Requirement-by-requirement status | [docs/requirements-coverage.md](docs/requirements-coverage.md) |
 | Architecture diagrams (A–E) | [docs/diagrams/](docs/diagrams/README.md) |
-| Run it | [Quick start](#quick-start-docker-compose) |
+| Run it | [Quick start](#8-quick-start-docker-compose) |
 | Demonstration script | [docs/demo-recording-plan.md](docs/demo-recording-plan.md) |
 
 ## 1. Business problem

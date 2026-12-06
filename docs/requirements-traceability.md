@@ -1,5 +1,7 @@
 # Requirements Traceability Matrix
 
+> **Final status (M6):** see [requirements-coverage.md](requirements-coverage.md), which reconciles all 91 rows with the final code and evidence and supersedes the milestone status tables below. This file is retained as the development history.
+
 **Sources:** `requirements/Khalid_test.pdf` (6 pages, cited **P1–P6**); `requirements/Poly_Packaging_Sample_Dataset.xlsx` (sheet names cited).
 **Status values (M0 review vocabulary):** `Verified feasibility` · `Proposed` · `Planned` (designed, not built) · `Partially implemented` (named part built and tested, rest planned) · `Implemented and verified` (built **and** covered by executed checks). The per-row tables below are the M0 plan; **actual status is in the M1, M2 and M3 status sections below** (the later milestone wins where several list a row) and overrides "Planned" for the rows listed.
 
